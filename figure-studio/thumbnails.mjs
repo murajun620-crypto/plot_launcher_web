@@ -1,7 +1,7 @@
 import {orderedFigureIds,selectFigureIds,reorderFigures} from './figure-order.mjs';
 
 // Small, cached previews. Rendering never runs on the pointer-move path.
-export function createFigureSidebar({root,onSelect,onCommand,onReorder,onSelectionChange=()=>{},renderSVG}) {
+export function createFigureSidebar({root,onSelect,onCommand,onReorder,onSelectionChange=()=>{},getFrame=figure=>({x:0,y:0,width:figure.width,height:figure.height}),renderSVG}) {
   const cards=new Map();
   let activeId=null,timer=0,busy=false,order=[],selectedIds=[],anchorId=null,focusedId=null;
   let pointer=null,scrollFrame=0,ignoreClickId=null,ignoreClickUntil=0;
@@ -104,15 +104,15 @@ export function createFigureSidebar({root,onSelect,onCommand,onReorder,onSelecti
     const card=[...cards.values()].find(c=>c.dirty&&c.visible);
     if(!card)return;
     card.dirty=false;
-    const f=card.figure,signature=JSON.stringify([f.width,f.height,f.objects]);
+    const f=card.figure,frame=getFrame(f),signature=JSON.stringify([frame,f.objects]);
     if(signature===card.signature){schedule();return;}
     busy=true;
     let url;
     try{
-      const version=card.version,max=320,ratio=f.width/f.height;
+      const version=card.version,max=320,ratio=frame.width/frame.height;
       const width=Math.max(1,Math.round(ratio>=1?max:max*ratio));
       const height=Math.max(1,Math.round(ratio>=1?max/ratio:max));
-      url=URL.createObjectURL(new Blob([renderSVG(f,width,height)],{type:'image/svg+xml'}));
+      url=URL.createObjectURL(new Blob([renderSVG(f,width,height,frame)],{type:'image/svg+xml'}));
       const image=new Image();image.src=url;await image.decode();
       if(cards.get(f.id)!==card||version!==card.version)return;
       const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;

@@ -248,7 +248,7 @@ input[type=color]::-webkit-color-swatch{border:0;border-radius:5px}
 #status-text{min-width:0;overflow-wrap:anywhere}
 .editing-file{display:flex;align-items:center;gap:6px;min-width:0;max-width:min(48%,24rem);color:#65758a;font-size:11px}
 .editing-file-match{width:9px;height:9px;border-radius:50%;flex:none}
-.editing-file-match[data-match="unchecked"]{background:#85919e}
+.editing-file-match:is([data-match="unchecked"],[data-match="checking"]){background:#85919e}
 .editing-file-match[data-match="match"]{background:#238450}
 .editing-file-match[data-match="different"]{background:#b77b12}
 .editing-file-match[data-match="missing"]{background:#c33b30}

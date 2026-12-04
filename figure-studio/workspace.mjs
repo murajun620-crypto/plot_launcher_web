@@ -1,6 +1,6 @@
 import {SOURCE_APPS} from './integration/bridge-client.mjs?v=force-switch-v072-1';
-import {installWorkspacePersistence} from './workspace-session.mjs?v=group-panel-labels-v0752-1';
-import {installWorkspaceUpdater} from './workspace-update.mjs?v=group-panel-labels-v0752-1';
+import {installWorkspacePersistence} from './workspace-session.mjs?v=source-route-v0753-1';
+import {installWorkspaceUpdater} from './workspace-update.mjs?v=source-route-v0753-1';
 import {installBrowserZoomGuard} from './browser-zoom.mjs?v=source-save-v0736-1';
 
 const APPS=['studio','plot','mifito'];

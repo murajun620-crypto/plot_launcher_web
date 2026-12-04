@@ -95,7 +95,9 @@ export function setupFigureBridge({app,loadProject,buildProject,renderPreview,ca
       return current()&&!signal?.aborted?result??null:null;
     }:null;
     // Folder lookup is optional and must never delay the editor's loaded reply.
-    void Promise.resolve().then(()=>{if(current())return onSourceReady({...source,getWorkFolder,subscribeWorkFolder,findWorkFolderSource});}).catch(()=>{});
+    const rememberWorkFolderSource=({projectId,name,handle})=>
+      provider()?.rememberSource?.({sourceKey:source.editKey,app,projectId,name,handle});
+    void Promise.resolve().then(()=>{if(current())return onSourceReady({...source,getWorkFolder,subscribeWorkFolder,findWorkFolderSource,rememberWorkFolderSource});}).catch(()=>{});
   }
   const readyTimer=setInterval(()=>{if(parent?.closed){parent=null;context=null;unmount();}ready();registry?.update();},1500);
   async function digest(blob){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),n=>n.toString(16).padStart(2,'0')).join('');}

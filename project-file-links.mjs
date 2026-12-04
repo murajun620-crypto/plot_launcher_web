@@ -42,6 +42,7 @@ async function sameFile(a,b){try{return !!a&&!!b&&await a.isSameEntry(b);}catch{
 
 const MATCH_LABELS={
   unchecked:'元ファイルはまだ照合していません',
+  checking:'元ファイルを照合しています。OneDrive上のファイルは読み込みに時間がかかる場合があります',
   match:'元ファイルの内容が完全に一致しています',
   different:'同じファイル名が見つかりました。内容が異なるか、同じ版か確認できません',
   missing:'元ファイルが見つかりません'
@@ -67,7 +68,8 @@ export function createProjectFileLinks({app,identify,choose,host=globalThis,stor
     element.setAttribute('aria-label',element.title);
   }
   async function checkMatch({handle,lookup,link}){
-    for(const target of new Set([handle,lookup.handle])){
+    const targets=lookup.linkedPath?[lookup.handle]:[handle,lookup.handle];
+    for(const target of new Set(targets)){
       if(!target)continue;
       try{
         const hash=await checkFile(async()=>digest(await target.getFile()),'元ファイルの読み取りに時間がかかっています。');
@@ -194,13 +196,15 @@ export function createProjectFileLinks({app,identify,choose,host=globalThis,stor
     if(!saveAs){
       const remembered=handle;
       let wrongProject=false;
-      // Consult the completed folder result only after checking the remembered
-      // target, and keep the original fingerprint for either target.
-      for(const getTarget of [()=>remembered,getWorkFolderTarget]){
+      // A portable path explicitly identifies the intended location. Otherwise
+      // a completed legacy folder lookup is a fallback for a remembered handle.
+      const linkedPath=workFolderLookup(getWorkFolderTarget?.())?.linkedPath;
+      if(linkedPath)handle=null;
+      for(const getTarget of linkedPath?[getWorkFolderTarget]:[()=>remembered,getWorkFolderTarget]){
         const result=getTarget?.(),fromWorkFolder=getTarget===getWorkFolderTarget;
         const lookup=fromWorkFolder?workFolderLookup(result):null;
         const candidate=fromWorkFolder?lookup?.handle:result;
-        if(!candidate||(fromWorkFolder&&candidate===remembered&&lookup.verified))continue;
+        if(!candidate||(!linkedPath&&fromWorkFolder&&candidate===remembered&&lookup.verified))continue;
         try{
           const candidateName=fromWorkFolder?lookup.name:name;
           const found=await inspect(candidate,candidateName,fromWorkFolder,lookup?.sameName&&!lookup.verified&&!lookup.multiple);
@@ -224,7 +228,7 @@ export function createProjectFileLinks({app,identify,choose,host=globalThis,stor
       if(answer==='saveAs')return saveCopy();if(answer!=='bind')cancel();
       [handle]=await pickerHost.showOpenFilePicker({...options,multiple:false,...(startIn?{startIn}:{})});
       binding=true;
-      allowSameName=multiple;
+      allowSameName=multiple&&!lookup.linkedPath;
     }
     if(saveAs||!handle){
       if(requireFile&&pickerHost.navigator?.userActivation?.isActive===false){

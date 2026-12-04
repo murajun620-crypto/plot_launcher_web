@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createProjectWorkFolders,isProjectFolder} from '../work-folder.mjs';
 import {createSourcePrefetch} from '../source-prefetch.mjs';
+import {describeSourceFileRoute,findProjectAtSourceRoute} from '../source-file-route.mjs';
 
 const directory=name=>({kind:'directory',name,getFileHandle(){assert.fail('UI must only select the folder');}});
 const deferred=()=>{let resolve;return {promise:new Promise(ok=>resolve=ok),resolve};};
@@ -99,14 +100,14 @@ test('a lookup started for the previous Studio file cannot replace its new defau
 
 const source=await readFile(new URL('../app.js',import.meta.url),'utf8');
 const uiCode=source.slice(source.indexOf('const workFolders=createProjectWorkFolders()'),source.indexOf('function updateProjectFileUI()'));
-const editCode=source.slice(source.indexOf('function editSource(o,'),source.indexOf('function buildExport('));
+const editCode=source.slice(source.indexOf('function editSource(o,'),source.indexOf("const exportBackground="));
 const element=()=>({children:[],append(...nodes){this.children.push(...nodes);},replaceChildren(...nodes){this.children=nodes;},setAttribute(name,value){this[name]=value;}});
 function workspaceUI({saved=null,known=[],figures=[],scan=async()=>new Map(),committed=true}={}){
  const bookFolder=directory('measurements'),studioFile={kind:'file',name:'layout.figurestudio'},nodes=new Map(),calls=[],messages=[];
  const nextFolders=[],window={parent:{async showDirectoryPicker(options){calls.push(options);return nextFolders.shift()??bookFolder;}}};
  const env={window,document:{createElement:element},$:selector=>{if(!nodes.has(selector))nodes.set(selector,element());return nodes.get(selector);},bookId:'book',projectSaving:false,projectOpening:false,startupRestoring:false,updateReloading:false,
   createProjectWorkFolders:()=>createProjectWorkFolders({load:async()=>saved,loadKnown:async()=>known,store:async(id,folders)=>calls.push({id,folders})}),
-  createSourcePrefetch,findProjectsInWorkFolder:scan,readMifitoIdentity(){},figures,revision:0,
+  createSourcePrefetch,findProjectsInWorkFolder:scan,describeSourceFileRoute,findProjectAtSourceRoute,readMifitoIdentity(){},figures,revision:0,
   getFigureWorkspace:()=>({}),isProjectFolder,projectFiles:{target:()=>committed?{handle:studioFile}:null},toast:message=>messages.push(message),
   doc:figures[0],assets:new Map(figures.flatMap(f=>f.objects.map(({source})=>[source.assetId,{dataUrl:'embedded'}]))),
   location:{hostname:'example.com'},sourceEditKey:(...parts)=>parts.join('/'),dataURLToBlob:()=>new Blob(['embedded']),

@@ -1,4 +1,4 @@
-const targetKey=({app,name,projectId})=>JSON.stringify([app,name,projectId]);
+const targetKey=({app,name,projectId,fileRoute})=>JSON.stringify([app,name,projectId,fileRoute]);
 const later=()=>new Promise(resolve=>setTimeout(resolve,0));
 const panelKey=sourceKey=>sourceKey.slice(0,sourceKey.lastIndexOf('/'));
 
@@ -36,7 +36,7 @@ function waitFor(result,signal){
 }
 
 /** Resolve a source after its panel is explicitly opened for editing. */
-export function createSourcePrefetch({scan,resolveProjectId,identify,defer=later}){
+export function createSourcePrefetch({scan,resolveProjectId,identify,locate=async()=>null,defer=later}){
  const opened=new Map();
  let active=null;
  function stop(){
@@ -47,7 +47,6 @@ export function createSourcePrefetch({scan,resolveProjectId,identify,defer=later
  }
  function reset(){opened.clear();stop();}
  function start({bookId,directories,figures}){
-  if(!directories.length){stop();return;}
   const {routes,sources}=linkedSources(bookId,figures);
   if(active&&(active.bookId!==bookId||active.directories!==directories))reset();
   active??={bookId,directories,routes,records:new Map(),controller:new AbortController()};
@@ -73,11 +72,18 @@ export function createSourcePrefetch({scan,resolveProjectId,identify,defer=later
   if(signal.aborted)return null;
   const projectId=source.projectId||await resolveProjectId(source);
   if(signal.aborted||!projectId)return null;
-  const request={key,app:source.app,name:source.name,projectId,identify:identify[source.app]};
+  const request={key,app:source.app,name:source.name,projectId,identify:identify[source.app],fileRoute:source.fileRoute};
+  if(source.fileRoute){
+   const result=await locate(request,signal);
+   if(signal.aborted)return null;
+   if(result)return {result,projectId};
+  }
+  if(!directories.length)return {projectId,result:{name:source.name,handle:null,verified:false,sameName:false,multiple:false}};
   const matches=await scan({directories,requests:[request],signal,includeCandidates:true});
   const found=matches.get(key);
-  const result=found&&Object.hasOwn(found,'verified')?found:
+  let result=found&&Object.hasOwn(found,'verified')?found:
    {name:source.name,handle:found??null,verified:!!found,sameName:!!found,multiple:false};
+  if(source.fileRoute)result={...result,linkedPath:true,handle:result.verified?result.handle:null};
   return {result,projectId};
  }
  async function findSource(request,{signal,details=false}={}){

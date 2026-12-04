@@ -18,11 +18,11 @@ export function resetSelectionZoom(viewport){
  for(const side of ['padding-left','padding-right','padding-top','padding-bottom'])viewport.style.removeProperty(side);
 }
 
-export function createSelectionWheelZoom({viewport,paper,getSelection,getScale,setScale,afterCenter=()=>{}}){
+export function createSelectionWheelZoom({viewport,paper,getSelection,getScale,setScale,getPageOrigin=()=>({x:0,y:0}),afterCenter=()=>{}}){
  return event=>{
   if(!(event.ctrlKey||event.metaKey))return;
   event.preventDefault();if(!Number.isFinite(event.deltaY)||event.deltaY===0)return;
-  const box=bounds(getSelection()),point=box?{x:box.x+box.w/2,y:box.y+box.h/2}:null;
+  const box=bounds(getSelection()),origin=getPageOrigin(),point=box?{x:box.x+box.w/2-origin.x,y:box.y+box.h/2-origin.y}:null;
   setScale(getScale()*Math.exp(-event.deltaY*.0015));
   if(point){centerSelectionInViewport(viewport,paper,point,getScale());afterCenter();}
  };

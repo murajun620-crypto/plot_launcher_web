@@ -34,5 +34,5 @@ export function miFiToSizeCorrection(panel,physical,body){
 }
 
 export function imageInsertionPoint(page,size,offset=0){
- return {x:Math.max(0,Math.min(mm(10)+offset,page.width-size.w)),y:Math.max(0,Math.min(mm(10)+offset,page.height-size.h))};
+ return {x:(page.x??0)+Math.max(0,Math.min(mm(10)+offset,page.width-size.w)),y:(page.y??0)+Math.max(0,Math.min(mm(10)+offset,page.height-size.h))};
 }

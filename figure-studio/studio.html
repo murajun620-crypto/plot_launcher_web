@@ -5,16 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#147d73">
   <meta name="description" content="グラフと画像をまとめる、軽快な論文Figureエディター。">
-  <meta name="figure-studio-version" content="0.7.52">
-  <meta name="figure-studio-build" content="group-panel-labels-v0752-1">
-  <title>Figure Studio — v0.7.52</title>
-  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=0.7.52-1">
-  <link rel="stylesheet" href="./styles.css?v=0.7.52-1">
-  <link rel="stylesheet" href="./arrow-picker.css?v=0.7.52-1">
-  <link rel="stylesheet" href="./sidebar-selection.css?v=0.7.52-1">
-  <link rel="stylesheet" href="./panel-labels.css?v=group-panel-labels-v0752-1">
-  <link rel="stylesheet" href="./ribbon.css?v=group-panel-labels-v0752-1">
-  <link rel="stylesheet" href="./presentation.css?v=group-panel-labels-v0752-1">
+  <meta name="figure-studio-version" content="0.7.53">
+  <meta name="figure-studio-build" content="source-route-v0753-1">
+  <title>Figure Studio — v0.7.53</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=0.7.53-1">
+  <link rel="stylesheet" href="./styles.css?v=0.7.53-1">
+  <link rel="stylesheet" href="./arrow-picker.css?v=0.7.53-1">
+  <link rel="stylesheet" href="./sidebar-selection.css?v=0.7.53-1">
+  <link rel="stylesheet" href="./panel-labels.css?v=source-route-v0753-1">
+  <link rel="stylesheet" href="./ribbon.css?v=source-route-v0753-1">
+  <link rel="stylesheet" href="./presentation.css?v=source-route-v0753-1">
   <link rel="stylesheet" href="../colors.css?v=unified-palette-1">
 </head>
 <body>
@@ -76,7 +76,7 @@
 
   <div class="app-shell">
     <header class="app-header">
-      <div class="brand"><span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span><span>Figure Studio</span><span class="version">v0.7.52</span><button id="checkUpdateButton" class="update-check-button" type="button" title="新しいバージョンを確認" aria-label="新しいバージョンを確認"><svg class="icon small" aria-hidden="true"><use href="#i-refresh"/></svg><span class="update-check-label">更新確認</span></button></div>
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span><span>Figure Studio</span><span class="version">v0.7.53</span><button id="checkUpdateButton" class="update-check-button" type="button" title="新しいバージョンを確認" aria-label="新しいバージョンを確認"><svg class="icon small" aria-hidden="true"><use href="#i-refresh"/></svg><span class="update-check-label">更新確認</span></button></div>
       <div class="document-title"><input id="docName" aria-label="Figureの名前" value="Untitled figure" spellcheck="false"><span id="saveStatus" class="save-status">準備中</span></div>
       <div class="header-actions">
         <button class="button compact" data-action="new" title="新規Figure"><svg class="icon"><use href="#i-plus"/></svg><span class="optional-label">新規</span></button>
@@ -86,9 +86,10 @@
         <button class="button" data-action="import" title="画像・SVGを追加"><svg class="icon"><use href="#i-image"/></svg><span>図を追加</span></button>
         <details class="menu-dropdown export-dropdown"><summary class="button primary"><svg class="icon"><use href="#i-download"/></svg>書き出し<svg class="icon small"><use href="#i-chevron"/></svg></summary><div class="dropdown-panel">
           <div class="menu-title">FIGUREを書き出す</div>
-          <button data-action="export-svg"><span>SVG</span><span class="menu-detail">ベクター形式・透明背景</span></button>
-          <button data-action="export-png"><span>PNG</span><span class="menu-detail">画像形式・透明背景</span></button>
+          <button data-action="export-svg"><span>SVG</span><span class="menu-detail">ベクター形式</span></button>
+          <button data-action="export-png"><span>PNG</span><span class="menu-detail">画像形式</span></button>
           <button data-action="export-pdf"><span>PDF</span><span class="menu-detail">印刷から保存</span></button>
+          <div class="export-dpi export-background-row"><label for="exportBackground">背景</label><select id="exportBackground"><option value="transparent">透明</option><option value="solid">単色</option></select><input type="hidden" id="exportBackgroundColor" value="#ffffff"><button type="button" id="pickExportBackground" class="button compact" hidden><span class="export-background-swatch" aria-hidden="true"></span>色を選ぶ</button></div>
           <label class="export-dpi">PNG解像度<select id="exportDpi" title="300 dpiは小容量、600 dpiは高精細。画質を変えずに圧縮します。"><option value="300">300 dpi</option><option value="600" selected>600 dpi</option><option value="1200">1200 dpi</option></select></label>
         </div></details>
       </div>
@@ -173,7 +174,7 @@
         <section class="ribbon-group ribbon-inline-group" aria-label="Figure"><div class="ribbon-group-body"><button type="button" class="ribbon-large-button" data-action="new-figure" title="新しいFigure" aria-label="新しいFigure" ><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>新しいFigure</span></button><button type="button" class="ribbon-large-button" data-action="duplicate-figure" title="Figureを複製" aria-label="Figureを複製" ><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span>Figureを複製</span></button></div><h2 class="ribbon-group-label">Figure</h2></section>
         <section class="ribbon-group ribbon-inline-group" aria-label="画像・文字"><div class="ribbon-group-body"><button type="button" class="ribbon-large-button" data-action="import" title="画像・SVG" aria-label="画像・SVG" ><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span>画像・SVG</span></button><button type="button" class="tool-button" data-action="text" title="テキストボックス" aria-label="テキストボックス" data-tool="text" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-text"/></svg><span>テキストボックス</span></button></div><h2 class="ribbon-group-label">画像・文字</h2></section>
         <section class="ribbon-group " aria-label="図形"><div class="ribbon-group-body"><div class="ribbon-insert-shapes"><button type="button" class="tool-button" data-action="line" title="線" aria-label="線" data-tool="line" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-line"/></svg><span>線</span></button><button type="button" class="tool-button" data-action="arrow" title="矢印" aria-label="矢印" data-tool="arrow" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg><span>矢印</span></button><button type="button" class="tool-button" data-action="rect" title="四角形" aria-label="四角形" data-tool="rect" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-rect"/></svg><span>四角形</span></button><button type="button" class="tool-button" data-action="ellipse" title="楕円" aria-label="楕円" data-tool="ellipse" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-ellipse"/></svg><span>楕円</span></button><button type="button" class="tool-button" data-action="curve" data-tool="curve" title="曲線" aria-label="曲線" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-curve"/></svg><span>曲線</span></button><button type="button" class="tool-button" data-action="freeform" data-tool="freeform" title="フリーフォーム" aria-label="フリーフォーム" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-freeform"/></svg><span>フリーフォーム</span></button><button type="button" class="tool-button" data-action="arc" data-tool="arc" title="円弧" aria-label="円弧" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-arc"/></svg><span>円弧</span></button></div></div><h2 class="ribbon-group-label">図形</h2></section>
-        <section class="ribbon-group ribbon-inline-group" aria-label="論文Figure"><div class="ribbon-group-body"><button type="button" class="ribbon-large-button" data-action="labels" title="パネルラベル" aria-label="パネルラベル" ><svg class="icon" aria-hidden="true"><use href="#i-text"/></svg><span>パネルラベル</span></button><button type="button" class="ribbon-large-button" data-action="sample" title="サンプル" aria-label="サンプル" ><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg><span>サンプル</span></button></div><h2 class="ribbon-group-label">論文Figure</h2></section>
+        <section class="ribbon-group ribbon-inline-group" aria-label="論文Figure"><div class="ribbon-group-body"><button type="button" class="ribbon-large-button" data-action="labels" title="パネルラベル" aria-label="パネルラベル" ><svg class="icon" aria-hidden="true"><use href="#i-text"/></svg><span>パネルラベル</span></button><button type="button" class="ribbon-large-button" data-action="unify-fonts" title="関連する元プロジェクトを含めてフォントを統一"><svg class="icon" aria-hidden="true"><use href="#i-text"/></svg><span>フォントを統一</span></button><button type="button" class="ribbon-large-button" data-action="sample" title="サンプル" aria-label="サンプル" ><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg><span>サンプル</span></button></div><h2 class="ribbon-group-label">論文Figure</h2></section>
       </div>
       <div id="ribbonPanel-view" class="ribbon-panel" role="tabpanel" data-ribbon-panel="view" aria-labelledby="ribbonTab-view" hidden inert>
         <section class="ribbon-group ribbon-inline-group" aria-label="プレゼンテーション"><div class="ribbon-group-body"><button type="button" class="ribbon-large-button" data-action="present" title="現在のFigureから開始"><svg class="icon" aria-hidden="true"><use href="#i-present"/></svg><span>プレゼンテーション</span></button></div><h2 class="ribbon-group-label">発表</h2></section>
@@ -196,7 +197,15 @@
       </aside>
 
       <section class="canvas-workspace" aria-label="Figure編集画面">
-        <div class="canvas-topbar"><span class="canvas-label"><span class="canvas-dot"></span><span id="canvasFigureLabel">Figure 1</span></span><button class="button compact panel-label-toggle" id="togglePanelLabels" type="button" data-action="toggle-panel-labels" aria-pressed="true" title="全Figureのパネルラベルを表示／非表示">パネルラベル</button><div id="imageQualityInfo" class="image-quality-info" role="status" aria-live="polite" hidden><span id="imageQualityLabel"></span><button id="replaceImageButton" type="button" title="配置位置・サイズを保って、高解像度の元画像へ差し替えます">元画像へ差替</button></div><div class="page-dimensions"><label for="pageWidth">幅</label><input id="pageWidth" type="number" value="180" min="10" max="2000" step="1" aria-label="ページの幅 mm"><span>×</span><label for="pageHeight">高さ</label><input id="pageHeight" type="number" value="140" min="10" max="2000" step="1" aria-label="ページの高さ mm"><span>mm</span></div></div>
+        <div class="canvas-topbar"><span class="canvas-label"><span class="canvas-dot"></span><span id="canvasFigureLabel">Figure 1</span></span><button class="button compact panel-label-toggle" id="togglePanelLabels" type="button" data-action="toggle-panel-labels" aria-pressed="true" title="全Figureのパネルラベルを表示／非表示">パネルラベル</button><div id="imageQualityInfo" class="image-quality-info" role="status" aria-live="polite" hidden><span id="imageQualityLabel"></span><button id="replaceImageButton" type="button" title="配置位置・サイズを保って、高解像度の元画像へ差し替えます">元画像へ差替</button></div>
+          <details class="menu-dropdown canvas-dimensions"><summary class="button compact" id="canvasSizeMenu" title="キャンバスサイズを調整"><span id="canvasSizeLabel">180 × 135 mm</span><svg class="icon small" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <div class="dropdown-panel canvas-size-panel">
+              <div class="canvas-size-row"><label for="pageWidth">幅 (mm)</label><input id="pageWidth" type="number" value="180" min="10" max="2000" step="any"><select id="pageWidthMode" aria-label="幅の設定"><option value="fixed">固定</option><option value="auto">自動</option></select></div>
+              <div class="canvas-size-row"><label for="pageHeight">高さ (mm)</label><input id="pageHeight" type="number" value="135" min="10" max="2000" step="any"><select id="pageHeightMode" aria-label="高さの設定"><option value="fixed">固定</option><option value="auto">自動</option></select></div>
+              <div class="canvas-size-row" id="canvasMarginRow" hidden><label for="canvasMargin">余白 (mm)</label><input id="canvasMargin" type="number" value="5" min="0" max="100" step="any"></div>
+            </div>
+          </details>
+        </div>
         <div id="viewport" tabindex="0" aria-label="Figureキャンバス。クリックして選択、ドラッグして移動。">
           <div id="paperWrap"><svg id="canvas" xmlns="http://www.w3.org/2000/svg" width="680" height="529" viewBox="0 0 510.236 396.85" role="img" aria-label="編集可能なFigure"><g id="objects"></g><g id="overlays"></g></svg><textarea id="textEditor" aria-label="テキストを編集" hidden spellcheck="false"></textarea></div>
         </div>
@@ -230,6 +239,20 @@
   <div id="toast" role="status" aria-live="polite" hidden></div>
   <div id="keyHint" class="key-hint" role="status" aria-live="polite" hidden></div>
   <div id="contextMenu" role="menu" hidden></div>
+  <dialog id="exportColorPanel" aria-labelledby="color-panel-title"></dialog>
+  <dialog id="sourceFontDialog" aria-labelledby="sourceFontTitle">
+    <form>
+      <div class="dialog-heading"><h2 id="sourceFontTitle">フォントを統一</h2></div>
+      <div class="panel-label-fields">
+        <label>対象<select id="sourceFontScope"><option value="all">すべてのFigure</option><option value="figure">このFigure</option></select></label>
+        <label>フォント<select id="sourceFontFamily"></select></label>
+      </div>
+      <p class="dialog-note">関連する元プロジェクトの軸・凡例・ラベル・バー文字・注釈を同じフォントで描き直します。同じ元プロジェクトを使う別のFigureにも反映します。</p>
+      <p class="dialog-note">元ファイルにも反映するには「元プロジェクトも保存」をオンにしてStudioを保存します。</p>
+      <p id="sourceFontStatus" role="status" aria-live="polite"></p>
+      <div class="dialog-actions"><button class="button" type="button" id="sourceFontClose">閉じる</button><button class="button primary" type="submit">統一する</button></div>
+    </form>
+  </dialog>
   <dialog id="panelLabelDialog" aria-labelledby="panelLabelTitle" aria-describedby="panelLabelSummary panelLabelNote">
     <form>
       <div class="dialog-heading"><h2 id="panelLabelTitle">パネルラベル</h2><button type="button" class="dialog-close" data-panel-cancel aria-label="閉じる">×</button></div>
@@ -329,6 +352,6 @@
       <button type="button" data-presentation-close title="プレゼンテーションを終了 (Esc)">終了 <span aria-hidden="true">Esc</span></button>
     </div>
   </section>
-  <script type="module" src="./release-loader.mjs?v=release-gate-1" data-release-app="studio" data-release-version="0.7.52" data-release-build="group-panel-labels-v0752-1" data-release-entry="./app.js?v=group-panel-labels-v0752-1"></script>
+  <script type="module" src="./release-loader.mjs?v=release-gate-1" data-release-app="studio" data-release-version="0.7.53" data-release-build="source-route-v0753-1" data-release-entry="./app.js?v=source-route-v0753-1"></script>
 </body>
 </html>

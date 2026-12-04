@@ -1,19 +1,25 @@
-import {sourceSaveMessage} from './source-project-save.mjs?v=source-save-v0736-1';
+import {prepareSourceProjectSaves,sourceSaveMessage} from './source-project-save.mjs?v=source-save-v0736-1';
+import {STUDIO_FONTS,ensureStudioFont,studioFontStyle} from '../studio-fonts.mjs?v=studio-fonts-1';
+import {createStudioPlotFontJob,rebindStudioPlotProject} from '../studio-plot-fonts.mjs?v=studio-fonts-1';
+import {identifyNativeFontProject,linkedFontProjects,pendingFontProjects,fontProjectKey,groupFontSaves,sourceFontSaveAdapter} from './source-font-projects.mjs?v=studio-fonts-1';
+import {chooseProjectFileAction} from '../project-file-dialog.mjs?v=763af978d615';
 import {fitTextBox,naturalTextLines} from './text-fit.mjs?v=nested-groups-v0712-1';
-import {regroupObjects,ungroupObjects,remapGroupIds,remapObjectIds} from './groups.mjs?v=group-panel-labels-v0752-1';
-import {PT_PER_MM,mm,toMM,uid,clone,newDocument,makeObject,bounds,objectBounds,expandSelection,align,distribute,reorder,autoLayout,History,validateDocument,rotateOrFlip} from './model.mjs?v=group-panel-labels-v0752-1';
+import {regroupObjects,ungroupObjects,remapGroupIds,remapObjectIds} from './groups.mjs?v=source-route-v0753-1';
+import {PT_PER_MM,mm,toMM,uid,clone,newDocument,makeObject,bounds,objectBounds,expandSelection,align,distribute,reorder,autoLayout,History,validateDocument,rotateOrFlip} from './model.mjs?v=source-route-v0753-1';
+import {canvasFrame,canvasViewBox,DEFAULT_CANVAS_MARGIN} from './canvas-sizing.mjs?v=source-route-v0753-1';
 import {isPathObject,pathData,objectFromPoints} from './paths.mjs?v=ribbon-v060-1';
 import {createPathDrawing} from './path-drawing.mjs?v=ribbon-v060-1';
-import {imageAsset,imagePhysicalSize,imageMiFiToBodySize,blobToDataURL,dataURLToBlob,download,sanitizeSVG,hasMiFiToLabelMarkup,svgWithoutMiFiToLabels} from './assets.mjs?v=group-panel-labels-v0752-1';
-import {serializeOfficeSVG} from './svg-export.mjs?v=group-panel-labels-v0752-1';
+import {imageAsset,imagePhysicalSize,imageMiFiToBodySize,blobToDataURL,dataURLToBlob,download,sanitizeSVG,hasMiFiToLabelMarkup,svgWithoutMiFiToLabels} from './assets.mjs?v=studio-font-assets-1';
+import {serializeOfficeSVG,studioInlineSVG} from './svg-export.mjs?v=studio-font-assets-1';
 import {preparePNG} from './png-export.mjs?v=source-save-v0736-1';
-import {importedImageSize,replacedImageSize,replacedMiFiToImageSize,miFiToSizeCorrection,imageInsertionPoint} from './image-placement.mjs?v=source-save-v0736-1';
+import {importedImageSize,replacedImageSize,replacedMiFiToImageSize,miFiToSizeCorrection,imageInsertionPoint} from './image-placement.mjs?v=source-route-v0753-1';
 import {rasterResolution} from './image-resolution.mjs?v=image-quality-v066-1';
-import {encodeProjectFile,readProjectFile} from './project-format.mjs?v=group-panel-labels-v0752-1';
+import {encodeProjectFile,readProjectFile} from './project-format.mjs?v=source-route-v0753-1';
 import {saveDraft,loadDraft,saveProjectFileTarget,loadProjectFileTarget} from './storage.mjs?v=0.3.6-1';
-import {createProjectWorkFolders,isProjectFolder} from './work-folder.mjs?v=group-panel-labels-v0752-1';
-import {createSourcePrefetch} from './source-prefetch.mjs?v=group-panel-labels-v0752-1';
-import {findProjectsInWorkFolder} from '../source-folder.mjs?v=group-panel-labels-v0752-1';
+import {createProjectWorkFolders,isProjectFolder} from './work-folder.mjs?v=source-route-v0753-1';
+import {createSourcePrefetch} from './source-prefetch.mjs?v=source-route-v0753-1';
+import {describeSourceFileRoute,findProjectAtSourceRoute,readSourceFileRoute} from './source-file-route.mjs?v=source-route-1';
+import {findProjectsInWorkFolder} from '../source-folder.mjs?v=source-route-v0753-1';
 import {stageStudioUpdate,restoreStudioUpdate,isLegacyStudioUpdate,finishLegacyStudioUpdate} from './startup-session.mjs?v=source-save-v0736-1';
 import {createDemo} from './demo.mjs?v=source-save-v0736-1';
 import {createShortcutHandler,shortcutLabel} from './shortcuts.mjs?v=nested-groups-v0712-1';
@@ -25,22 +31,22 @@ import {imageArrayUnits,arrangeImageArray} from './image-array.mjs?v=source-save
 import {createImageArrayDialog} from './image-array-dialog.mjs?v=source-save-v0736-1';
 import {writePanelLabelContent} from './panel-label-content.mjs?v=source-save-v0736-1';
 import {createPanelLabelEditor} from './panel-label-editor.mjs?v=panel-label-tex-v0737-1';
-import {applyPanelLabels} from './panel-labels.mjs?v=group-panel-labels-v0752-1';
+import {applyPanelLabels} from './panel-labels.mjs?v=source-route-v0753-1';
 import {plotPanelBounds} from './plot-frame.mjs?v=source-save-v0736-1';
-import {createPanelLabelDialog} from './panel-label-dialog.mjs?v=group-panel-labels-v0752-1';
-import {createColorPickers} from './colors.mjs?v=unified-palette-1';
+import {createPanelLabelDialog} from './panel-label-dialog.mjs?v=source-route-v0753-1';
+import {createColorPickers,createColorPanel,normalizePaletteColor} from './colors.mjs?v=unified-palette-1';
 import {renderTextPaint} from './text-paint.mjs?v=tex-v061-1';
 import {createTexRenderer} from './tex.mjs?v=panel-label-tex-v0737-1';
 import {createLiveTexPreview} from './live-tex-preview.mjs?v=panel-label-tex-v0737-1';
 import {openSource,SOURCE_APPS,setupSourceDiscovery,closeSourceSessions} from './integration/bridge-client.mjs?v=studio-send-v0714-1';
-import {createFigureSidebar} from './thumbnails.mjs?v=live-v062-1';
+import {createFigureSidebar} from './thumbnails.mjs?v=source-route-v0753-1';
 import {setupTransferReceiver,getFigureWorkspace} from './integration/direct-transfer.mjs?v=studio-send-v0714-1';
 import {readMifitoIdentity} from './integration/mifito-sync.mjs?v=0.3.5-1';
-import {createProjectFileLinks} from '../project-file-links.mjs?v=350ab99f2d1c';
+import {createProjectFileLinks,fileFingerprint,portableFileLink} from '../project-file-links.mjs?v=5cfb9085dbdb';
 import {readPlotIdentity,openedPlotIdentity,resolvePlotImage,currentPlotImageId} from './integration/plot-sync.mjs?v=source-save-v0736-1';
-import {planMiFiToSync} from './mifito-batch.mjs?v=group-panel-labels-v0752-1';
+import {planMiFiToSync} from './mifito-batch.mjs?v=source-route-v0753-1';
 import {setupUpdateCheck} from './update-check.mjs?v=source-save-v0736-1';
-import {installWorkspaceUpdater} from './workspace-update.mjs?v=group-panel-labels-v0752-1';
+import {installWorkspaceUpdater} from './workspace-update.mjs?v=source-route-v0753-1';
 import {marqueeSelection,resolveObjectSelection,clickObjectSelection,selectionDescription} from './selection.mjs?v=source-save-v0736-1';
 import {renderGroupLayers} from './group-layers.mjs?v=source-save-v0736-1';
 import {drawSelectionFrames} from './selection-overlay.mjs?v=source-save-v0736-1';
@@ -50,18 +56,18 @@ import {createArrowPicker} from './arrow-picker.mjs?v=0.3.0-1';
 import {lineStrokeAttributes,lineStyleValue,setLineStyle,supportsLineStyle} from './line-styles.mjs?v=lines-v064-1';
 import {createLineStylePicker} from './line-style-picker.mjs?v=lines-v064-1';
 import {createPreviewQuality} from './preview-quality.mjs?v=source-save-v0736-1';
-import {createSelectionWheelZoom,resetSelectionZoom} from './selection-zoom.mjs?v=source-save-v0736-1';
+import {createSelectionWheelZoom,resetSelectionZoom} from './selection-zoom.mjs?v=source-route-v0753-1';
 import {fontSizeForAction} from './text-format.mjs?v=annotation-input-v071-1';
 import {selectionPNG,writeSelectionImage,studioPasteObjects,matchesSelectionPNG} from './image-clipboard.mjs?v=source-save-v0736-1';
 import {reorderFigures} from './figure-order.mjs';
 import {renumberFigureNames} from './figure-names.mjs?v=0.3.3-1';
-import {deleteFigures,duplicateFigures} from './figure-commands.mjs?v=group-panel-labels-v0752-1';
+import {deleteFigures,duplicateFigures} from './figure-commands.mjs?v=source-route-v0753-1';
 import {ProjectFileSession,projectFilePickerOptions} from './project-file.mjs?v=project-switch-v051-1';
-import {installWorkspacePersistence} from './workspace-session.mjs?v=group-panel-labels-v0752-1';
+import {installWorkspacePersistence} from './workspace-session.mjs?v=source-route-v0753-1';
 import {decodeWorkspaceState} from './workspace-state.mjs?v=project-switch-v051-1';
-import {validateWorkspaceBinding} from './integration/bridge-host.mjs?v=group-panel-labels-v0752-1';
+import {validateWorkspaceBinding} from './integration/bridge-host.mjs?v=source-route-v0753-1';
 
-const STUDIO_RELEASE={version:'0.7.52',build:'group-panel-labels-v0752-1'};
+const STUDIO_RELEASE={version:'0.7.53',build:'source-route-v0753-1'};
 installBrowserZoomGuard();
 window.FigureAppRelease?.assertRunning(STUDIO_RELEASE);
 if(window.FigureAppRelease&&!await window.FigureAppRelease.startup())throw Error('最新版へ切り替えています。');
@@ -83,11 +89,15 @@ let doc=newDocument(),assets=new Map(),selection=[],tool='select',scale=1.5,hist
 let groupScope=null;
 const panelLabelVisibilityKey='figure-studio-show-panel-labels';
 let showPanelLabels=true,hiddenLabelPreviews=new WeakMap();
+const inlineFontImages=new WeakMap();
 try{showPanelLabels=localStorage.getItem(panelLabelVisibilityKey)!=='off';}catch{}
 const panelLabelToggle=$('#togglePanelLabels');
 panelLabelToggle.setAttribute('aria-pressed',String(showPanelLabels));
+const pageFrame=figure=>canvasFrame(figure,{showPanelLabels});
+let editorCanvas=pageFrame(doc);
+const canvasAxes=[['width','x',$('#pageWidth'),$('#pageWidthMode')],['height','y',$('#pageHeight'),$('#pageHeightMode')]];
 let figures=[doc],bookId=uid(),initialDemo=false,transferQueue=Promise.resolve(),updateReloading=false;
-let projectSaving=false,projectOpening=false,projectVersionChecking=false,startupRestoring=false;
+let projectSaving=false,projectOpening=false,projectVersionChecking=false,startupRestoring=false,sourceFontsApplying=false;
 let preservedWorkspace=null,textCaret=null,lastPendingPropertyInput=null;
 let clipboardMarker='Figure Studio objects',clipboardGeneration=0,clipboardPNG=null;
 const pendingPropertyInputs=new WeakSet();
@@ -98,8 +108,8 @@ function syncFigure(){const i=figures.findIndex(f=>f.id===doc.id);if(i>=0)figure
 function snapshot(){syncFigure();return clone({format:'figure-studio-book',version:1,id:bookId,activeId:doc.id,figures});}
 function restoreBook(state){groupScope=null;pathDrawing?.cancel();pathDrawing?.setTool('select');pathEditId=null;tool='select';figures=clone(state.figures);bookId=state.id;doc=figures.find(f=>f.id===state.activeId)||figures[0];selection=[];}
 function switchFigure(id){if(id===doc.id)return;pathDrawing?.cancel();pathDrawing?.setTool('select');pathEditId=null;finishText();if(gesture)endGesture(null,true);syncFigure();const next=figures.find(f=>f.id===id);if(!next)return;doc=next;selection=[];groupScope=null;tool='select';render();fit();scheduleSave();svg.focus();}
-const figureSidebar=createFigureSidebar({root:$('#figureTabs'),onSelect:switchFigure,onCommand:(action,ids)=>execute(action,{figureIds:ids}),onReorder:moveFigures,renderSVG:(f,width,height)=>{
- const out=el('svg',{xmlns:ns,width,height,viewBox:`0 0 ${f.width} ${f.height}`});out.append(el('rect',{width:f.width,height:f.height,fill:'#fff'}));
+const figureSidebar=createFigureSidebar({root:$('#figureTabs'),onSelect:switchFigure,onCommand:(action,ids)=>execute(action,{figureIds:ids}),onReorder:moveFigures,getFrame:pageFrame,renderSVG:(f,width,height,frame)=>{
+ const out=el('svg',{xmlns:ns,width,height,viewBox:canvasViewBox(frame)});out.append(el('rect',{...frame,fill:'#fff'}));
  for(const o of f.objects){const g=el('g');drawContent(o,g,'thumbnail');g.removeAttribute('style');g.removeAttribute('data-id');out.append(g);}return new XMLSerializer().serializeToString(out);
 }});
 function renderFigureTabs(){figureSidebar.update(figures,doc.id);}
@@ -134,7 +144,7 @@ const presentationTexRenderer=createTexRenderer({measure:(text,object)=>{measure
 let presentationScroll=null;
 const presentation=createPresentation({
  root:$('#studioPresentation'),editorRoot:$('.app-shell'),
- getSlides:()=>figures.map(figure=>({id:figure.id,name:figure.name,width:figure.width,height:figure.height,version:`${bookId}:${revision}:${showPanelLabels}`})),getCurrentId:()=>doc.id,
+ getSlides:()=>figures.map(figure=>({id:figure.id,name:figure.name,...pageFrame(figure),version:`${bookId}:${revision}:${showPanelLabels}`})),getCurrentId:()=>doc.id,
  beforeStart:()=>{
   if(projectSaving||projectOpening||startupRestoring||updateReloading||getFigureWorkspace(window)?.persistenceBusy){toast('保存・読み込みが完了してから開始してください');return false;}
   if(gesture){toast('ドラッグ操作を終えてから開始してください');return false;}
@@ -148,7 +158,7 @@ const presentation=createPresentation({
   await presentationTexRenderer.prepare(captured);
   const urls=new Set(captured.filter(object=>object.type==='image').map(object=>sourceAssets.get(object.assetId)).filter(Boolean).map(asset=>labelHiddenImageURL(asset)??asset.dataUrl));
   await Promise.all([...urls].map(async url=>{const image=new Image();image.src=url;await image.decode();}));
-  const out=el('svg',{xmlns:ns,viewBox:`0 0 ${slide.width} ${slide.height}`,width:slide.width,height:slide.height});
+  const out=el('svg',{xmlns:ns,viewBox:canvasViewBox(slide),width:slide.width,height:slide.height});
   for(const object of captured){const group=el('g');drawContent(object,group,true,sourceAssets,presentationTexRenderer);group.removeAttribute('data-id');group.removeAttribute('style');out.append(group);}return out;
  },
  onActiveChange:active=>getFigureWorkspace(window)?.setPresentationMode?.(active),
@@ -174,6 +184,7 @@ function toast(message){message=shortcutLabel(message);$('#toast').textContent=m
 function selected(){const s=new Set(selection);return doc.objects.filter(o=>s.has(o.id));}
 function editable(){const lockedGroups=new Set(doc.objects.filter(o=>o.locked&&o.groupId).map(o=>o.groupId));return selected().filter(o=>!o.locked&&!lockedGroups.has(o.groupId));}
 function selectionOptions(){return {individual:!!groupScope};}
+function pageArrangeOptions(){const {x,y,width,height}=editorCanvas;return {...selectionOptions(),page:{x,y,w:width,h:height}};}
 function setSelection(ids,{focus=true,scope=null}={}){const next=resolveObjectSelection(doc,ids,{groupId:scope});selection=next.ids;groupScope=next.groupId;if(!selection.includes(pathEditId))pathEditId=null;renderOverlay();renderInspector();renderLayers();if(tool==='select')$('#statusText').textContent=selectionDescription(doc,selection,groupScope)+(groupScope?' · Escでグループ全体へ':' · グループ選択後にもう一度クリックで個別選択');if(focus&&!editingId)svg.focus({preventScroll:true});}
 function selectObject(id,options={}){const next=clickObjectSelection(doc,{ids:selection,groupId:groupScope},id,options);setSelection(next.ids,{scope:next.groupId});}
 function selectWholeGroup(){if(!groupScope)return;const ids=doc.objects.filter(object=>object.groupId===groupScope).map(object=>object.id);setSelection(ids);}
@@ -185,6 +196,16 @@ function labelHiddenImageURL(asset){
  if(!hiddenLabelPreviews.has(asset))hiddenLabelPreviews.set(asset,svgWithoutMiFiToLabels(asset.dataUrl));
  return hiddenLabelPreviews.get(asset);
 }
+function fontImageNode(asset,object){
+ let images=inlineFontImages.get(asset);
+ if(!images){images=new Map();inlineFontImages.set(asset,images);}
+ const key=object.id+'/'+showPanelLabels;
+ if(!images.has(key))images.set(key,studioInlineSVG(labelHiddenImageURL(asset)??asset.dataUrl,`mifito-${uid()}-`));
+ const image=images.get(key).cloneNode(true);
+ image.setAttribute('width',object.w);image.setAttribute('height',object.h);
+ image.setAttribute('preserveAspectRatio','none');image.setAttribute('overflow','hidden');image.setAttribute('aria-hidden','true');
+ return image;
+}
 function togglePanelLabels(){
  showPanelLabels=!showPanelLabels;
  panelLabelToggle.setAttribute('aria-pressed',String(showPanelLabels));
@@ -192,10 +213,10 @@ function togglePanelLabels(){
  if(showPanelLabels)hiddenLabelPreviews=new WeakMap();
  figureSidebar.invalidate(figures.map(figure=>figure.id));render();
 }
-function refreshImagePreviews(){for(const o of doc.objects)if(o.type==='image'){const a=assets.get(o.assetId);if(a)nodes.get(o.id)?.querySelector('image')?.setAttribute('href',labelHiddenImageURL(a)??previewQuality.getURL(a,{width:Math.abs(o.w*scale),height:Math.abs(o.h*scale),pixelRatio:globalThis.devicePixelRatio||1}));}}
-function setScale(s){scale=Math.max(.25,Math.min(5,s));$('#zoom').value=Math.round(scale*100);$('#zoomLabel').textContent=`${Math.round(scale*100)}%`;paper.style.width=`${doc.width*scale}px`;paper.style.height=`${doc.height*scale}px`;svg.style.width=`${doc.width*scale}px`;svg.style.height=`${doc.height*scale}px`;refreshImagePreviews();renderOverlay();positionEditor();}
-function fit(){resetSelectionZoom(viewport);viewport.scrollLeft=viewport.scrollTop=0;const w=viewport.clientWidth-100,h=viewport.clientHeight-85;setScale(Math.min(w/doc.width,h/doc.height));}
-function svgPoint(e){const r=svg.getBoundingClientRect();return{x:(e.clientX-r.left)/scale,y:(e.clientY-r.top)/scale};}
+function refreshImagePreviews(){for(const o of doc.objects)if(o.type==='image'){const a=assets.get(o.assetId);if(a)nodes.get(o.id)?.querySelector(':scope > image')?.setAttribute('href',labelHiddenImageURL(a)??previewQuality.getURL(a,{width:Math.abs(o.w*scale),height:Math.abs(o.h*scale),pixelRatio:globalThis.devicePixelRatio||1}));}}
+function setScale(s){scale=Math.max(.25,Math.min(5,s));$('#zoom').value=Math.round(scale*100);$('#zoomLabel').textContent=`${Math.round(scale*100)}%`;paper.style.width=`${editorCanvas.width*scale}px`;paper.style.height=`${editorCanvas.height*scale}px`;svg.style.width=paper.style.width;svg.style.height=paper.style.height;refreshImagePreviews();renderOverlay();positionEditor();}
+function fit(){resetSelectionZoom(viewport);viewport.scrollLeft=viewport.scrollTop=0;const w=viewport.clientWidth-100,h=viewport.clientHeight-85;setScale(Math.min(w/editorCanvas.width,h/editorCanvas.height));}
+function svgPoint(e){const r=svg.getBoundingClientRect();return{x:editorCanvas.x+(e.clientX-r.left)/scale,y:editorCanvas.y+(e.clientY-r.top)/scale};}
 function transform(o){return `translate(${o.x} ${o.y}) rotate(${o.rotation||0} ${o.w/2} ${o.h/2})`+(o.flipX||o.flipY?` translate(${o.w/2} ${o.h/2}) scale(${o.flipX?-1:1} ${o.flipY?-1:1}) translate(${-o.w/2} ${-o.h/2})`:'');}
 function font(o){return `${o.italic?'italic ':''}${o.bold?'bold ':''}${o.fontSize}px ${o.fontFamily||'Arial'}`;}
 function fitText(o){if(o?.type!=='text'||o.locked)return false;o.textAutoSize=true;const layout=texRenderer.hasMath(o)?texRenderer.getLayout(o):null;if(texRenderer.hasMath(o)&&!layout)return false;return fitTextBox(o,{layout,measure:(text,object)=>{measure.font=font(object);return measure.measureText(text);}});}
@@ -213,7 +234,18 @@ function drawContent(o,g,full=false,sourceAssets,textRenderer=texRenderer){
  const mathText=o.type==='text'&&textRenderer.hasMath(o);
  g.replaceChildren();g.style.visibility=!full&&editingId===o.id&&(editingTexSession||mathText||!(o.type==='text'&&o.stroke&&o.stroke!=='none'&&o.strokeWidth>0&&(o.strokeTransparency??0)<100))?'hidden':'';g.setAttribute('transform',transform(o));g.setAttribute('opacity',o.opacity??1);g.setAttribute('fill-opacity',1-(o.fillTransparency??0)/100);g.setAttribute('stroke-opacity',1-(o.strokeTransparency??0)/100);g.setAttribute('data-id',o.id);g.style.cursor=o.locked?'default':'move';
  if(o.panelLabel&&!showPanelLabels)return;
- if(o.type==='image'){const a=(sourceAssets||assets).get(o.assetId);if(a){g.append(el('image',{width:o.w,height:o.h,href:(a.mifitoPanelLabels?labelHiddenImageURL(a):null)??(full===true?a.dataUrl:full==='thumbnail'?(a.previewUrl||a.dataUrl):previewQuality.getURL(a,{width:Math.abs(o.w*scale),height:Math.abs(o.h*scale),pixelRatio:globalThis.devicePixelRatio||1})),preserveAspectRatio:'none'}));}else{g.append(el('rect',{width:o.w,height:o.h,fill:'#f4ddd9',stroke:'#c27466'}));g.append(el('text',{x:5,y:18,'font-size':10},'画像が見つかりません'));}}
+ if(o.type==='image'){
+  const a=(sourceAssets||assets).get(o.assetId);
+  if(!a){g.append(el('rect',{width:o.w,height:o.h,fill:'#f4ddd9',stroke:'#c27466'}));g.append(el('text',{x:5,y:18,'font-size':10},'画像が見つかりません'));}
+  else if(a.mifitoStudioFont&&full!=='thumbnail'){
+   g.append(fontImageNode(a,o));
+   if(!full)g.append(el('rect',{width:o.w,height:o.h,fill:'transparent','pointer-events':'all','data-hit':'true'}));
+  }
+  else{
+   const href=(a.mifitoPanelLabels?labelHiddenImageURL(a):null)??(full===true?a.dataUrl:full==='thumbnail'?(a.previewUrl||a.dataUrl):previewQuality.getURL(a,{width:Math.abs(o.w*scale),height:Math.abs(o.h*scale),pixelRatio:globalThis.devicePixelRatio||1}));
+   g.append(el('image',{width:o.w,height:o.h,href,preserveAspectRatio:'none'}));
+  }
+ }
  else if(o.type==='text'){
  const layout=mathText&&(full||editingId!==o.id)?textRenderer.getLayout(o):null;g.append(...renderTextPaint(o,{el,lines:layout?undefined:textLines(o),layout,uniqueId:uid()}));
  if(!full)g.prepend(el('rect',{width:Math.max(o.w,5),height:Math.max(o.h,o.fontSize*1.2,layout?.height??0),fill:'transparent','data-hit':'true'}));
@@ -229,9 +261,22 @@ function drawContent(o,g,full=false,sourceAssets,textRenderer=texRenderer){
 }
 function render(){
  const current=resolveObjectSelection(doc,selection,{groupId:groupScope});selection=current.ids;groupScope=current.groupId;
- syncFigure();renderFigureTabs();svg.setAttribute('viewBox',`0 0 ${doc.width} ${doc.height}`);$('#docName').value=doc.name;$('#pageWidth').value=toMM(doc.width).toFixed(1);$('#pageHeight').value=toMM(doc.height).toFixed(1);const figureLabel=$('#canvasFigureLabel');if(figureLabel){figureLabel.textContent=`Figure ${figures.findIndex(f=>f.id===doc.id)+1}`;figureLabel.title=doc.name;}
+ // Keep pointer coordinates stable until the active gesture commits.
+ if(!gesture)editorCanvas=pageFrame(doc);
+ syncFigure();renderFigureTabs();svg.setAttribute('viewBox',canvasViewBox(editorCanvas));$('#docName').value=doc.name;paintCanvasSettings();const figureLabel=$('#canvasFigureLabel');if(figureLabel){figureLabel.textContent=`Figure ${figures.findIndex(f=>f.id===doc.id)+1}`;figureLabel.title=doc.name;}
  const ids=new Set(doc.objects.map(o=>o.id));for(const[id,n]of nodes)if(!ids.has(id)){n.remove();nodes.delete(id);}for(const o of doc.objects){let g=nodes.get(o.id);if(!g){g=el('g');nodes.set(o.id,g);}drawContent(o,g);objects.append(g);}selection=selection.filter(id=>ids.has(id));
  setScale(scale);renderInspector();renderLayers();updateToolbar();document.title=`${doc.name} · Figure Studio`;
+}
+function paintCanvasSettings(){
+ const sizing=doc.canvasSizing;
+ for(const [key,,input,mode] of canvasAxes){
+  mode.value=sizing?.[key]??'fixed';
+  input.readOnly=mode.value==='auto';
+  if(document.activeElement!==input||input.readOnly)input.value=Number(toMM(editorCanvas[key]).toFixed(2));
+ }
+ $('#canvasSizeLabel').textContent=`${Number(toMM(editorCanvas.width).toFixed(1))} × ${Number(toMM(editorCanvas.height).toFixed(1))} mm`;
+ $('#canvasMarginRow').hidden=sizing?.width!=='auto'&&sizing?.height!=='auto';
+ if(document.activeElement!==$('#canvasMargin'))$('#canvasMargin').value=Number(toMM(sizing?.margin??DEFAULT_CANVAS_MARGIN).toFixed(2));
 }
 function updateToolbar(){svg.dataset.canvasTool=tool;for(const b of $$('[data-tool]')){b.classList.toggle('active',b.dataset.tool===tool);b.setAttribute('aria-pressed',String(b.dataset.tool===tool));}for(const button of $$('[data-action="undo"]'))button.disabled=!history.past.length;for(const button of $$('[data-action="redo"]'))button.disabled=!history.future.length;updateProjectFileUI();}
 function renderFast(){
@@ -347,7 +392,7 @@ function positionEditor(){
  if(editingTexSession){livePreview.show(o,{source:'canvas',composition:editorComposing});const g=nodes.get(o.id);if(g)drawContent(o,g);renderOverlay();return;}
  if(livePreview.source==='canvas')livePreview.hide();
  const outlined=o.stroke&&o.stroke!=='none'&&o.strokeWidth>0&&(o.strokeTransparency??0)<100;
- Object.assign(editor.style,{position:'absolute',left:`${o.x*scale}px`,top:`${o.y*scale}px`,width:`${Math.max(o.w,o.textAutoSize?2:20)*scale}px`,height:`${Math.max(o.h,o.fontSize*(o.textAutoSize?1.25:2))*scale}px`,fontFamily:o.fontFamily,fontSize:`${o.fontSize*scale}px`,fontWeight:o.bold?'700':'400',fontStyle:o.italic?'italic':'normal',textDecoration:o.underline?'underline':'none',lineHeight:'1.25',textAlign:o.textAlign,color:outlined||o.fill==='none'?'transparent':o.fill,opacity:outlined?1:(o.opacity??1)*(1-(o.fillTransparency??0)/100),backgroundColor:outlined?'transparent':'#ffffffed',caretColor:'#172f36',transform:`rotate(${o.rotation||0}deg)`+(o.flipX||o.flipY?` scale(${o.flipX?-1:1},${o.flipY?-1:1})`:''),transformOrigin:'center',zIndex:'10'});
+ Object.assign(editor.style,{position:'absolute',left:`${(o.x-editorCanvas.x)*scale}px`,top:`${(o.y-editorCanvas.y)*scale}px`,width:`${Math.max(o.w,o.textAutoSize?2:20)*scale}px`,height:`${Math.max(o.h,o.fontSize*(o.textAutoSize?1.25:2))*scale}px`,fontFamily:o.fontFamily,fontSize:`${o.fontSize*scale}px`,fontWeight:o.bold?'700':'400',fontStyle:o.italic?'italic':'normal',textDecoration:o.underline?'underline':'none',lineHeight:'1.25',textAlign:o.textAlign,color:outlined||o.fill==='none'?'transparent':o.fill,opacity:outlined?1:(o.opacity??1)*(1-(o.fillTransparency??0)/100),backgroundColor:outlined?'transparent':'#ffffffed',caretColor:'#172f36',transform:`rotate(${o.rotation||0}deg)`+(o.flipX||o.flipY?` scale(${o.flipX?-1:1},${o.flipY?-1:1})`:''),transformOrigin:'center',zIndex:'10'});
  const g=nodes.get(o.id);if(g)drawContent(o,g);renderOverlay();
 }
 
@@ -378,7 +423,7 @@ svg.addEventListener('pointerdown',e=>{
  else if(tool==='select'&&e.target.closest('[data-selection-drag]')&&editable().length){
  gesture={kind:'move',start:p,before:snapshot(),initial:clone(editable()),box:bounds(editable()),moved:false,selectionState:{ids:[...selection],groupId:groupScope}};
  } else if(tool!=='select'){
- const o=makeObject(tool,{x:p.x,y:p.y,w:0,h:0,...(tool==='text'?{w:mm(35),h:mm(12),text:'Text'}:{})});const before=snapshot();doc.objects.push(o);selection=[o.id];render();gesture={kind:'create',start:p,before,id:o.id};
+ const o=makeObject(tool,{x:p.x,y:p.y,w:0,h:0,...(tool==='text'?{w:mm(35),h:mm(12),text:'Text'}:{})});const before=snapshot();doc.objects.push(o);selection=[o.id];gesture={kind:'create',start:p,before,id:o.id};render();
  }else if(id){const o=doc.objects.find(object=>object.id===id);let drillId=null;
  if((e.ctrlKey||e.metaKey)&&o.groupId)selectObject(id,{individual:true,additive:e.shiftKey});
  else if(e.shiftKey)selectObject(id,{additive:true});
@@ -412,7 +457,7 @@ viewport.addEventListener('pointermove',e=>{
  }else if(g.kind==='move'){
  g.moved ||= Math.hypot(dx,dy)*scale>=3;if(!g.moved)return;
  let x=dx,y=dy;if(e.shiftKey){if(Math.abs(x)>Math.abs(y))y=0;else x=0;}
- if(!e.altKey){const candidatesX=[0,doc.width/2,doc.width],candidatesY=[0,doc.height/2,doc.height];for(const o of doc.objects)if(!selection.includes(o.id)){const b=objectBounds(o);candidatesX.push(b.x,b.x+b.w/2,b.x+b.w);candidatesY.push(b.y,b.y+b.h/2,b.y+b.h);}
+ if(!e.altKey){const {x,y,width,height}=editorCanvas,candidatesX=doc.canvasSizing?.width==='auto'?[]:[x,x+width/2,x+width],candidatesY=doc.canvasSizing?.height==='auto'?[]:[y,y+height/2,y+height];for(const o of doc.objects)if(!selection.includes(o.id)&&(showPanelLabels||!o.panelLabel)){const b=objectBounds(o);candidatesX.push(b.x,b.x+b.w/2,b.x+b.w);candidatesY.push(b.y,b.y+b.h/2,b.y+b.h);}
  const snap=(value,size,targets)=>{let best=4/scale,out=0;for(const t of targets)for(const q of [value,value+size/2,value+size])if(Math.abs(t-q)<best){best=Math.abs(t-q);out=t-q;}return out;};x+=snap(g.box.x+x,g.box.w,candidatesX);y+=snap(g.box.y+y,g.box.h,candidatesY);}
  for(const old of g.initial){const o=doc.objects.find(v=>v.id===old.id);o.x=old.x+x;o.y=old.y+y;}queueFast();
  }else if(g.kind==='resize'){
@@ -433,7 +478,7 @@ function endGesture(e,cancel=false){const g=gesture;if(!g||(e&&e.pointerId!==g.p
 viewport.addEventListener('pointerup',e=>{if(pathDrawing.pointerUp(e,svgPoint(e)))return;endGesture(e);});viewport.addEventListener('pointercancel',e=>{if(pathDrawing.drawing)pathDrawing.cancel();endGesture(e,true);});
 viewport.addEventListener('lostpointercapture',e=>{if(gesture?.pointerId===e.pointerId)endGesture(null,true);});
 svg.addEventListener('dblclick',e=>{if(pathDrawing.doubleClick(e,svgPoint(e)))return;const id=e.target.closest('[data-id]')?.dataset.id||document.elementsFromPoint(e.clientX,e.clientY).map(n=>n.closest?.('[data-id]')?.dataset.id).find(Boolean),o=doc.objects.find(v=>v.id===id);if(o?.groupId)setSelection([o.id],{scope:o.groupId});if(o?.type==='text')beginText(o);else if(['curve','freeform'].includes(o?.type)){pathEditId=o.id;renderOverlay();renderInspector();}else if(o?.source)editSource(o);});
-viewport.addEventListener('wheel',createSelectionWheelZoom({viewport,paper,getSelection:selected,getScale:()=>scale,setScale,afterCenter:positionEditor}),{passive:false});
+viewport.addEventListener('wheel',createSelectionWheelZoom({viewport,paper,getSelection:selected,getScale:()=>scale,setScale,getPageOrigin:()=>editorCanvas,afterCenter:positionEditor}),{passive:false});
 window.addEventListener('keydown',e=>{if(!e.defaultPrevented&&e.code==='Space'&&!editingId&&(e.target===svg||e.target===viewport||e.target===document.body)){spaceDown=true;e.preventDefault();}});window.addEventListener('keyup',e=>{if(e.code==='Space')spaceDown=false;});window.addEventListener('blur',()=>{spaceDown=false;shortcut.reset();if(gesture)endGesture(null,true);});
 
 function duplicate(){const old=selected();if(!old.length)return;change(()=>{const added=old.map(o=>{const n=clone(o);n.x+=mm(3);n.y+=mm(3);n.locked=false;return n;});remapObjectIds(added,uid);if(!groupScope)remapGroupIds(added,uid);doc.objects.push(...added);selection=added.map(o=>o.id);});}
@@ -463,7 +508,7 @@ function execute(action,payload={}){
  if(action==='delete')return change(()=>{const ids=new Set(editable().map(o=>o.id));doc.objects=doc.objects.filter(o=>!ids.has(o.id));selection=[];});
  if(action==='nudge')return change(()=>editable().forEach(o=>{o.x+=payload.dx;o.y+=payload.dy;}));
  if(['rotate-right','rotate-left','flip-v','flip-h'].includes(action))return change(()=>rotateOrFlip(doc,selection,action,selectionOptions()));
- if(action.startsWith('align-'))return change(()=>align(doc,selection,action.slice(6),$('#alignTarget').value,selectionOptions()));
+ if(action.startsWith('align-'))return change(()=>align(doc,selection,action.slice(6),$('#alignTarget').value,pageArrangeOptions()));
  if(action.startsWith('distribute-'))return change(()=>distribute(doc,selection,action.slice(-1),selectionOptions()));
  if(['front','back','forward','backward'].includes(action))return change(()=>reorder(doc,editable().map(o=>o.id),action,selectionOptions()));
  if(action==='group'&&groupScope)return;
@@ -472,11 +517,12 @@ function execute(action,payload={}){
  if(action==='lock')return change(()=>{const value=!selected().every(o=>o.locked);selected().forEach(o=>o.locked=value);});
  if(action==='copy-format'){const o=selected()[0];if(o){formatClipboard={...Object.fromEntries(['fill','stroke','fillTransparency','strokeTransparency','strokeWidth','strokeAlignment','textMode','fontSize','fontFamily','bold','italic','underline','textAlign','opacity'].filter(p=>o[p]!==undefined).map(p=>[p,o[p]])),...(supportsLineStyle(o)?{dashStyle:lineStyleValue(o),dashed:lineStyleValue(o)!=='solid'}:{})};toast('書式をコピーしました');}return;}
  if(action==='paste-format'){if(formatClipboard)change(()=>editable().forEach(o=>{Object.assign(o,formatClipboard);if(o.type==='text')fitText(o);}));return;}
- if(action==='auto-grid'||action==='auto-hero')return change(()=>{let ids=selection;if(!ids.length)ids=doc.objects.filter(o=>o.type==='image'&&!o.locked).map(o=>o.id);autoLayout(doc,ids,action==='auto-grid'?'grid':'hero',selectionOptions());});
+ if(action==='auto-grid'||action==='auto-hero')return change(()=>{let ids=selection;if(!ids.length)ids=doc.objects.filter(o=>o.type==='image'&&!o.locked).map(o=>o.id);autoLayout(doc,ids,action==='auto-grid'?'grid':'hero',pageArrangeOptions());});
  if(action==='image-array'){finishText();return imageArrayDialog.show();}
  if(action==='no-fill')return change(()=>editable().filter(o=>['rect','ellipse'].includes(o.type)||['curve','freeform'].includes(o.type)&&o.closed).forEach(o=>o.fill='none'));
  if(action==='toggle-arrow-start'||action==='toggle-arrow-end')return change(()=>editable().filter(o=>['line','arrow'].includes(o.type)).forEach(o=>{const end=action==='toggle-arrow-start'?'start':'end';setArrowProperty(o,end==='start'?'arrowStartStyle':'arrowEndStyle',arrowEndpoint(o,end).style==='none'?'triangle':'none');}));
  if(action==='labels')return addLabels();
+ if(action==='unify-fonts')return !projectSaving&&!projectOpening&&!sourceFontsApplying&&openSourceFontDialog();
  if(action==='toggle-panel-labels')return togglePanelLabels();
  if(action==='toggle-selection-pane'){const open=ribbon.toggleSelectionPane();if(!open&&livePreview.source==='ribbon')livePreview.hide();return;}
  if(action==='show-text-pane'){ribbon.toggleSelectionPane(true);const details=$('#propText').closest('details');details.open=true;requestAnimationFrame(()=>{if($('#ribbonSelectionPane').hidden)return;$('#ribbonSelectionPane .inspector-scroll').scrollTop=0;if(!$('#propText').disabled)$('#propText').focus({preventScroll:true});});return;}
@@ -508,7 +554,31 @@ window.addEventListener('keydown',shortcut);document.addEventListener('pointerdo
 document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const action=b.dataset.action;execute(action);for(const d of $$('details:not(.sidebar-text-panel)[open]'))d.open=false;if(['new-figure','duplicate-figure','delete-figure','move-figure-left','move-figure-right'].includes(action)){focusFigure();return;}if(!['labels','image-array','help','open','import','save','save-as','choose-work-folder','setup-work-folder','attach-source','edit-source','export-pdf','toggle-selection-pane','show-text-pane','present'].includes(action)&&!editingId)svg.focus({preventScroll:true});});
 for(const button of $$('#studioRibbon [data-action],#ribbonSelectionPane [data-action]'))button.addEventListener('pointerdown',event=>{if(editingId&&isRibbonTextControl(button))event.preventDefault();});
 $('#docName').addEventListener('input',e=>{const name=e.target.value||'Untitled Figure';change(()=>doc.name=name);});
-for(const [id,key]of [['pageWidth','width'],['pageHeight','height']])$('#'+id).addEventListener('change',e=>{const v=Number(e.target.value);if(v>=10&&v<=2000){change(()=>doc[key]=mm(v));fit();}else{toast('用紙サイズは10〜2000 mmです');renderInspector();}});
+function editCanvasSizing(update){
+ change(()=>{doc.canvasSizing??={width:'fixed',height:'fixed'};update(doc.canvasSizing);});
+ fit();
+}
+for(const [key,origin,input,mode] of canvasAxes){
+ input.addEventListener('change',()=>{
+  if(input.readOnly)return;
+  const value=input.valueAsNumber;
+  if(!(value>=10&&value<=2000)){input.value=Number(toMM(doc[key]).toFixed(2));toast('固定サイズは10〜2000 mmです');return;}
+  change(()=>{doc[key]=mm(value);});fit();
+ });
+ mode.addEventListener('change',()=>{
+  const value=mode.value;
+  if(value==='fixed'&&editorCanvas[key]>mm(2000)){paintCanvasSettings();toast('固定サイズは2000 mmまでです。先に図の配置または余白を調整してください');return;}
+  editCanvasSizing(sizing=>{
+   if(value==='fixed'){doc[key]=editorCanvas[key];sizing[origin]=editorCanvas[origin];}
+   sizing[key]=value;
+  });
+ });
+}
+$('#canvasMargin').addEventListener('change',event=>{
+ const input=event.currentTarget,value=input.valueAsNumber;
+ if(!(value>=0&&value<=100)){input.value=Number(toMM(doc.canvasSizing?.margin??DEFAULT_CANVAS_MARGIN).toFixed(2));toast('余白は0〜100 mmです');return;}
+ editCanvasSizing(sizing=>{sizing.margin=mm(value);});
+});
 $('#zoom').addEventListener('input',e=>setScale(Number(e.target.value)/100));
 $('#previewQuality').addEventListener('change',e=>{previewErrorShown=false;previewQuality.setQuality(e.target.value);try{localStorage.setItem('figure-studio-preview-quality-v2',e.target.value);}catch{}render();toast('プレビュー画質 '+e.target.selectedOptions[0].textContent+' · 書き出しは元の画質');});
 function commitPropertyInput(input){
@@ -553,7 +623,7 @@ $('#propText').closest('details').addEventListener('toggle',event=>{if(!event.ta
 $('#finishTextEdit').addEventListener('click',()=>{if(editingId)finishText();else{if(!commitFocusedProperty())return;livePreview.hide();for(const menu of $$('details:not(.sidebar-text-panel)[open]'))menu.open=false;}svg.focus({preventScroll:true});});
 document.addEventListener('pointerdown',event=>{if(!editingId&&livePreview.source==='ribbon'&&!event.target.closest('#texPreviewPanel,.ribbon-text-menu')&&!isRibbonTextControl(event.target))livePreview.hide();});
 
-async function importImages(files,at){finishText();const documentId=doc.id,prepared=[];for(const f of files){try{const a=await imageAsset(f);prepared.push({a,f});}catch(e){toast(`${f.name||'画像'}: ${e.message}`);}}if(doc.id!==documentId){toast('Figureが切り替わったため画像追加を中止しました');return;}const before=snapshot(),ids=[];for(const {a,f}of prepared){assets.set(a.id,a);const size=importedImageSize(a,doc),point=at??imageInsertionPoint(doc,size,ids.length*mm(4));const o=makeObject('image',{...point,...size,assetId:a.id,name:f.name||'貼り付け画像'});doc.objects.push(o);ids.push(o.id);}selection=ids;record(before);svg.focus();}
+async function importImages(files,at){finishText();const documentId=doc.id,prepared=[];for(const f of files){try{const a=await imageAsset(f);prepared.push({a,f});}catch(e){toast(`${f.name||'画像'}: ${e.message}`);}}if(doc.id!==documentId){toast('Figureが切り替わったため画像追加を中止しました');return;}const before=snapshot(),frame=pageFrame(doc),ids=[];for(const {a,f}of prepared){assets.set(a.id,a);const size=importedImageSize(a,doc),point=at??imageInsertionPoint(frame,size,ids.length*mm(4));const o=makeObject('image',{...point,...size,assetId:a.id,name:f.name||'貼り付け画像'});doc.objects.push(o);ids.push(o.id);}selection=ids;record(before);svg.focus();}
 function receiveDirectFigure(payload){
  if(updateReloading)return Promise.reject(Error('Figure Studioを更新しています。更新後にもう一度送ってください。'));
  const job=transferQueue.then(()=>importDirectFigure(payload));transferQueue=job.catch(()=>{});return job;
@@ -575,7 +645,7 @@ async function importDirectFigure(payload){
  if(initialDemo&&revision===0){doc.objects=[];doc.name='Fig. 1';initialDemo=false;}
  const size=importedImageSize(image,doc,app);
  const offset=(doc.objects.filter(o=>o.type==='image').length%6)*mm(4);
- const panel=makeObject('image',{...imageInsertionPoint(doc,size,offset),...size,assetId:image.id,name:sourceImage?.name||name.replace(/\.(plotproject|mifito)$/i,''),source:{app,name,assetId:source.id,transferId,...(app==='mifito'&&sourceImage?{projectId:sourceImage.projectId,imageId:sourceImage.imageId,fingerprint:sourceImage.fingerprint}:{})}});
+ const panel=makeObject('image',{...imageInsertionPoint(pageFrame(doc),size,offset),...size,assetId:image.id,name:sourceImage?.name||name.replace(/\.(plotproject|mifito)$/i,''),source:{app,name,assetId:source.id,transferId,...(app==='mifito'&&sourceImage?{projectId:sourceImage.projectId,imageId:sourceImage.imageId,fingerprint:sourceImage.fingerprint}:{})}});
  assets.set(image.id,image);assets.set(source.id,source);doc.objects.push(panel);selection=[panel.id];record(before);svg.focus({preventScroll:true});
  try{const rev=revision;await saveDraft(snapshot(),assets);if(revision===rev)$('#saveStatus').textContent='ブラウザに保存済み';toast(`${SOURCE_APPS[app].name}から追加し、元プロジェクトを関連付けました`);}
  catch{toast('図と元プロジェクトを追加しました。自動保存できないためCtrl+Sで保存してください。');}
@@ -624,7 +694,7 @@ document.addEventListener('paste',async e=>{
   if(!copied?.length){await importImages(files);return;}
  }
  if(copied?.length){e.preventDefault();const temp={...doc,objects:copied};try{validateDocument(temp);}catch{return;}change(()=>{const added=copied.map(o=>{const n=clone(o);n.x+=mm(3);n.y+=mm(3);return n;});remapObjectIds(added,uid);remapGroupIds(added,uid);doc.objects.push(...added);selection=added.map(o=>o.id);});return;}
- if(text&&text.length<100000){e.preventDefault();change(()=>{const o=makeObject('text',{text});fitText(o);doc.objects.push(o);selection=[o.id];});}
+ if(text&&text.length<100000){e.preventDefault();change(()=>{const o=makeObject('text',{text});o.x+=editorCanvas.x;o.y+=editorCanvas.y;fitText(o);doc.objects.push(o);selection=[o.id];});}
 });
 
 function assetIds(){syncFigure();return new Set(figures.flatMap(f=>f.objects.flatMap(o=>[o.assetId,o.source?.assetId])).filter(Boolean));}
@@ -633,9 +703,142 @@ function workspacePersistence(){const api=getFigureWorkspace(window);return api?
 const saveSourceOption=$('#saveSourceProjects');
 try{saveSourceOption.checked=localStorage.getItem('figure-studio-save-source-projects')!=='off';}catch{}
 saveSourceOption.addEventListener('change',()=>{try{localStorage.setItem('figure-studio-save-source-projects',saveSourceOption.checked?'on':'off');}catch{}});
+const sourceFontDialog=$('#sourceFontDialog'),sourceFontField=$('#sourceFontFamily'),sourceFontScope=$('#sourceFontScope'),sourceFontStatus=$('#sourceFontStatus');
+sourceFontField.replaceChildren(...STUDIO_FONTS.map(family=>new Option(family,family)));
+const sourceFontLookups=new Map();
+let sourceFontLookupController=null;
+const miFiToFontModule=()=>import(new URL(new URL(SOURCE_APPS.mifito.url).pathname+'studio-mifito-fonts.mjs?v=studio-fonts-1',location.origin));
+const mountedSourceEditor=app=>getFigureWorkspace(window)?window.parent.document.getElementById(app+'-frame')?.contentWindow?.FigureStudioWorkspaceState:null;
+
+function openSourceFontDialog(){
+ finishText();sourceFontStatus.textContent='';sourceFontDialog.showModal();sourceFontField.focus();
+}
+function checkFontEditor(entry,projectId,previousProjectId){
+ const live=mountedSourceEditor(entry.app)?.sourceFontInfo?.();
+ if(live?.projectId&&[projectId,previousProjectId].includes(live.projectId)&&live.dirty)throw Error(`${entry.name} の未保存の編集があります。開いている元アプリからStudioへ反映してから、もう一度お試しください。`);
+}
+function scanFontSources(entries){
+ sourceFontLookupController?.abort();
+ sourceFontLookups.clear();
+ if(!entries.length)return;
+ const owner=bookId,controller=new AbortController(),signal=controller.signal;
+ sourceFontLookupController=controller;
+ void getCurrentWorkFolders(owner).then(async directories=>{
+  if(signal.aborted||owner!==bookId)return;
+  const serial=workFolderSerial;
+  const folders=workFolderEntries,requests=entries.map(({asset,app,name,references})=>({
+   key:asset.id,app,name,projectId:asset.pendingFontSave.projectId,identify:identifyNativeFontProject[app],
+   fileRoute:references[0].panel.source.fileRoute
+  }));
+  const current=()=>!signal.aborted&&owner===bookId&&serial===workFolderSerial;
+  const search=await Promise.all(requests.map(async request=>{
+   const result=await findProjectAtSourceRoute(folders,request,signal);
+   if(current()&&result)sourceFontLookups.set(request.key,{serial,result});
+   return result?null:request;
+  }));
+  if(!current())return;
+  const fallback=search.filter(Boolean);
+  const matches=await findProjectsInWorkFolder({directories,requests:fallback,signal,includeCandidates:true});
+  if(current())for(const request of fallback){
+   const result=matches.get(request.key);
+   if(result)sourceFontLookups.set(request.key,{serial,result:request.fileRoute?{...result,linkedPath:true,handle:result.verified?result.handle:null}:result});
+  }
+ }).catch(()=>{});
+}
+function fontSavesForBook(owner){
+ const entries=pendingFontProjects(figures,assets);
+ const additionalEditors=groupFontSaves(entries).map(group=>({app:group[0].app,api:sourceFontSaveAdapter(group,{
+  lookup:()=>{const match=group.map(entry=>sourceFontLookups.get(entry.asset.id)).find(item=>item?.serial===workFolderSerial);return match?.result??null;},
+  hasChanges:()=>bookId!==owner||group.some(entry=>!entry.references.every(({figure,panel})=>figures.includes(figure)&&figure.objects.includes(panel)&&panel.source?.assetId===entry.asset.id)),
+  rebind:async(app,blob,options)=>app==='plot'?rebindStudioPlotProject(blob,options):(await miFiToFontModule()).rebindStudioMiFiToProject(blob,options),
+  complete:async({name,projectId,previousProjectId,handle,blob,dataUrls,app})=>{
+   for(const {asset,references} of group){
+    if(projectId!==previousProjectId){
+     asset.dataUrl=dataUrls.get(asset.id);asset.name=name;
+     for(const {panel} of references){panel.source.name=name;panel.source.projectId=projectId;delete panel.source.fileRoute;}
+    }
+    delete asset.pendingFontSave;asset.persisted=false;sourceFontLookups.delete(asset.id);
+   }
+   const [{asset,references:[{figure,panel}]}]=group;
+   const sourceKey=sourceEditKey(owner,figure.id,panel.id,asset.id);
+   await rememberSourceRoute({sourceKey,app,projectId,name,handle});
+   try{await mountedSourceEditor(app)?.refreshStudioFontSource?.({previousProjectId,blob,handle,name,sourceKey});}catch{/* The saved project can be reopened from Studio. */}
+   scheduleSave();
+  }
+ })}));
+ return {additionalEditors,pendingProjects:entries.map(({app,asset})=>({app,projectId:asset.pendingFontSave.projectId}))};
+}
+
+sourceFontDialog.addEventListener('cancel',event=>{if(sourceFontsApplying)event.preventDefault();});
+$('#sourceFontClose').addEventListener('click',()=>{if(!sourceFontsApplying)sourceFontDialog.close();});
+sourceFontDialog.querySelector('form').addEventListener('submit',async event=>{
+ event.preventDefault();if(sourceFontsApplying)return;
+ const family=sourceFontField.value,scope=sourceFontScope.value==='figure'?doc.id:null,owner=bookId,startRevision=revision;
+ const check=()=>{if(bookId!==owner||revision!==startRevision)throw Error('編集中のFigureに変更がありました。もう一度実行してください。');};
+ const mark=text=>{sourceFontStatus.textContent=text;};
+ const plotJob=createStudioPlotFontJob({status:mark}),staged=[],seen=new Map();
+ sourceFontsApplying=true;sourceFontDialog.setAttribute('aria-busy','true');
+ for(const control of sourceFontDialog.querySelectorAll('button,select'))control.disabled=true;
+ try{
+  await ensureStudioFont(family);
+  const keyFor=entry=>fontProjectKey(entry.app,entry.name,entry.references[0].panel.source.projectId||entry.asset.id);
+  const selected=new Set(linkedFontProjects(figures,assets,scope).map(keyFor));
+  const projects=linkedFontProjects(figures,assets).filter(entry=>selected.has(keyFor(entry)));
+  for(const [index,entry] of projects.entries()){
+   const {app,asset,name,references}=entry;
+   mark(`${index+1} / ${projects.length}　${name} の文字を描き直しています…`);
+   const project=dataURLToBlob(asset.dataUrl);
+   const input={project,name,family,imageIds:[...new Set(references.map(({panel})=>panel.source.imageId||null))]};
+   const rendered=app==='plot'?await plotJob.render(input):await (await miFiToFontModule()).renderStudioMiFiToFonts(input);
+   const key=fontProjectKey(app,name,rendered.projectId);
+   if(seen.has(key)&&seen.get(key)!==rendered.signature)throw Error(`${name} の異なる編集結果が複数あります。最新版をStudioに反映してからお試しください。`);
+   seen.set(key,rendered.signature);check();checkFontEditor(entry,rendered.projectId,rendered.previousProjectId);
+   const {figure,panel}=references[0];
+   const pendingFontSave=asset.pendingFontSave||{projectId:rendered.projectId,sourceKey:sourceEditKey(owner,figure.id,panel.id,asset.id),
+    link:portableFileLink(rendered.link)||{token:'',fingerprint:await fileFingerprint(project)}};
+   const changedSource={id:uid(),name,mime:'application/octet-stream',dataUrl:await blobToDataURL(await rendered.toProject()),pendingFontSave:{...pendingFontSave,signature:rendered.signature}};
+   const previews=new Map();
+   for(const image of rendered.images){
+    const updated=await imageAsset(image.preview,image.name);
+    const descriptor={...image,asset:updated};
+    previews.set(image.imageId,descriptor);
+    if(image.legacyImageId)previews.set(image.legacyImageId,descriptor);
+   }
+   const updates=references.map(({panel})=>{
+    const image=previews.get(panel.source.imageId||rendered.activeImageId);
+    if(!image)throw Error(`${name} の配置と元データを照合できませんでした。`);
+    return {panel,image};
+   });
+   staged.push({entry,rendered,changedSource,updates});
+  }
+  check();for(const {entry,rendered} of staged)checkFontEditor(entry,rendered.projectId,rendered.previousProjectId);
+  const before=snapshot();
+  for(const {changedSource,updates,rendered} of staged){
+   assets.set(changedSource.id,changedSource);
+   for(const {panel,image} of updates){
+    assets.set(image.asset.id,image.asset);panel.assetId=image.asset.id;
+    panel.source={...panel.source,assetId:changedSource.id,projectId:rendered.projectId,imageId:image.imageId,fingerprint:image.fingerprint};
+   }
+  }
+  for(const figure of figures){
+   if(scope&&figure.id!==scope)continue;
+   for(const object of figure.objects)if(object.type==='text'&&!object.locked){
+    object.fontFamily=family;if(object.panelLabel)fitPanelLabelText(object,figure);else if(object.textAutoSize)fitText(object);
+   }
+  }
+  record(before);sourceFontDialog.close();
+  scanFontSources(pendingFontProjects(figures,assets));
+  toast(staged.length?`フォントを ${family} に統一しました。Studioの保存で元プロジェクトにも反映します`:`フォントを ${family} に統一しました`);
+ }catch(error){mark(error.message);}
+ finally{
+  plotJob.close();sourceFontsApplying=false;sourceFontDialog.removeAttribute('aria-busy');
+  for(const control of sourceFontDialog.querySelectorAll('button,select'))control.disabled=false;
+ }
+});
 const workFolders=createProjectWorkFolders(),workFolderListeners=new Set();
 const sourcePrefetch=createSourcePrefetch({
  scan:findProjectsInWorkFolder,
+ locate:(request,signal)=>findProjectAtSourceRoute(workFolderEntries,request,signal),
  identify:{plot:async file=>openedPlotIdentity(await readPlotIdentity(file),file.name),mifito:readMifitoIdentity},
  async resolveProjectId(source){
   const identity=await sourceIdentity(assets.get(source.assetId),source.app);
@@ -662,17 +865,37 @@ async function getCurrentWorkFolders(expectedBookId=bookId){
  await workFolderLoad;
  return expectedBookId===bookId&&projectFile===currentWorkFolderFile()&&serial===workFolderSerial?readableWorkFolders:[];
 }
+async function rememberSourceRoute({sourceKey,app,projectId,name,handle},folders=workFolderEntries){
+ const [owner,figureId,panelId,assetId]=sourceKey?.split('/')??[];
+ if(!handle||owner!==bookId)return;
+ const figure=figures.find(item=>item.id===figureId);
+ const source=figure?.objects.find(item=>item.id===panelId)?.source;
+ if(!source||source.assetId!==assetId||source.app!==app||typeof source.name!=='string'||typeof name!=='string'||
+    source.name.normalize('NFC')!==name.normalize('NFC')||(source.projectId&&source.projectId!==projectId))return;
+ const previous=JSON.stringify(source.fileRoute);
+ const fileRoute=await describeSourceFileRoute(folders,handle);
+ if(owner!==bookId||!fileRoute||!figures.includes(figure)||!figure.objects.some(item=>item.id===panelId&&item.source===source))return;
+ for(const candidate of figures.flatMap(item=>item.objects).map(item=>item.source)){
+  if(candidate?.assetId===assetId&&candidate.app===app&&candidate.name===source.name&&
+     (!candidate.projectId||candidate.projectId===projectId)&&(!candidate.fileRoute||JSON.stringify(candidate.fileRoute)===previous)){
+   candidate.fileRoute=fileRoute;
+  }
+ }
+}
 window.FigureStudioWorkFolder=Object.freeze({
  async getDirectory(owner){return (await getCurrentWorkFolders(owner))[0]??null;},
+ rememberSource:rememberSourceRoute,
  async findSource(request,{signal,details=false}={}){
   if(signal?.aborted||typeof request?.sourceKey!=='string')return null;
   const owner=request.sourceKey.split('/')[0];
   const folders=await getCurrentWorkFolders(owner);
   if(signal?.aborted)return null;
-  if(!folders.length)return details&&sourcePrefetch.wasOpened(request)?
-   {name:request.name,handle:null,verified:false,sameName:false,multiple:false}:null;
   configureSourcePrefetch(folders);
-  return sourcePrefetch.findSource(request,{signal,details});
+  const result=await sourcePrefetch.findSource(request,{signal,details:true});
+  if(!signal?.aborted&&result?.verified){
+   await rememberSourceRoute({...request,handle:result.handle});
+  }
+  return details?result:result?.verified?result.handle:null;
  },
  subscribe(listener){
   workFolderListeners.add(listener);
@@ -726,7 +949,7 @@ function paintProjectWorkFolder(){
  const folderLabel=!supported?'利用不可':workFolderLoad?'確認中…':!count?'未設定':count===1?workFolderLabel(first):count+'件';
  const help=!supported?'このブラウザでは作業フォルダを選べません。ChromeまたはEdgeで開いてください。'
   :!count?'このPCで元ファイルを探すフォルダを追加します。.figurestudioが入っているフォルダから指定できます。'
-  :'図を開くと、利用できる作業フォルダとそのサブフォルダから元ファイルを探します。';
+  :'図を開くと、記録した保存場所を確認します。保存場所が未記録か移動した場合は、作業フォルダとそのサブフォルダを探します。';
  note.textContent='作業フォルダ　'+folderLabel;
  $('#workFolderStatusName').textContent=folderLabel;
  $('#workFolderStatus').title=note.textContent+(count>1?'\n'+workFolderEntries.map(workFolderLabel).join('\n'):'')+'\n'+help;
@@ -822,8 +1045,8 @@ async function allowProjectWorkFolder(folder){
 }
 function updateProjectFileUI(){
  const target=projectFiles.target(bookId),busy=projectSaving||projectOpening,button=$('[data-action="save"]');
- saveSourceOption.disabled=busy||!getFigureWorkspace(window);
- saveSourceOption.title=getFigureWorkspace(window)?'通常の保存・上書き保存で、Studio内のPlot・MiFiToタブも保存します':'Studioの3タブ画面で利用できます';
+ saveSourceOption.disabled=busy||!getFigureWorkspace(window)&&!pendingFontProjects(figures,assets).length;
+ saveSourceOption.title='保存・上書き保存で、開いている編集タブとStudioでフォントを変更した元プロジェクトを保存します';
  button.disabled=busy;$('[data-action="save-as"]').disabled=busy;$('[data-action="open"]').disabled=busy;
  $('#projectSaveLabel').textContent=projectSaving?'保存中…':target?.handle?'上書き保存':'保存';
  button.title=shortcutLabel(target?.handle?`${target.name} に上書き保存 (Ctrl+S)`:'保存先を選んでプロジェクトを保存 (Ctrl+S)');
@@ -832,7 +1055,7 @@ function updateProjectFileUI(){
  updateProjectWorkFolderUI();
 }
 async function saveProject(saveAs=false){
- if(projectSaving||projectOpening||updateReloading)return;
+ if(projectSaving||projectOpening||updateReloading||sourceFontsApplying)return;
  if(gesture)endGesture(null,false);finishText();
  const capturedBook=bookId;let sourcePlan=null,savedSources=[],studioWritten=false,savingSources=false,studioOnly=false;
  try{
@@ -844,8 +1067,11 @@ async function saveProject(saveAs=false){
   if(bookId!==capturedBook)throw Error('保存先を選ぶ間にプロジェクトが変わりました。もう一度保存してください。');
   if(gesture)endGesture(null,false);finishText();
   const workspace=workspacePersistence();
-  if(!saveAs&&saveSourceOption.checked&&workspace){
-   savingSources=true;sourcePlan=await workspace.prepareSourceProjectSaves({status:toast});
+  const fontSaves=fontSavesForBook(capturedBook);
+  if(!saveAs&&saveSourceOption.checked&&(workspace||fontSaves.additionalEditors.length)){
+   savingSources=true;
+   sourcePlan=workspace?await workspace.prepareSourceProjectSaves({status:toast,...fontSaves}):
+    await prepareSourceProjectSaves({editors:fontSaves.additionalEditors,status:toast,host:window,choose:info=>chooseProjectFileAction(info,document)});
    if(bookId!==capturedBook)throw Error('保存準備中にStudioのプロジェクトが変わりました。');
    if(sourcePlan)savedSources=await sourcePlan.write();else studioOnly=true;
   }
@@ -863,11 +1089,11 @@ async function saveProject(saveAs=false){
   if(bookId===saved.bookId&&revision===saved.revision&&!editingId&&!gesture&&editorsUnchanged){dirty=false;manualSavedRevision=saved.revision;toast(`${saved.name} に${captured?'3タブの最新状態と未反映の編集':'配置・画像・元プロジェクト'}を保存しました${savedSources.length?`。元プロジェクトも保存済み：${savedSources.map(item=>item.name).join('、')}`:studioOnly?'。元ファイルの保存は保留しました':''}`);}
   else{if(bookId===saved.bookId)dirty=true;toast(`${saved.name} を保存しました。保存開始後の編集は次の保存で反映されます`);}
  }catch(error){toast(studioWritten?`Studioのファイルは保存しましたが、保存後の処理を完了できませんでした：${error.message}`:sourceSaveMessage(error,savedSources));}
- finally{sourcePlan?.cancel();projectSaving=false;updateProjectFileUI();const shell=savingSources?document.defaultView?.parent?.document:null;if(!editingId&&!gesture&&(document.activeElement?.closest('#projectSaveControls')||savingSources&&shell&&shell.activeElement===shell.body))svg.focus();}
+ finally{sourcePlan?.cancel();projectSaving=false;updateProjectFileUI();const shell=savingSources&&getFigureWorkspace(window)?document.defaultView?.parent?.document:null;if(!editingId&&!gesture&&(document.activeElement?.closest('#projectSaveControls')||savingSources&&shell&&shell.activeElement===shell.body))svg.focus();}
 }
 
 async function openProject(){
- if(projectSaving||projectOpening||updateReloading)return;
+ if(projectSaving||projectOpening||updateReloading||sourceFontsApplying)return;
  if(typeof window.showOpenFilePicker!=='function'){return $('#projectInput').click();}
  projectOpening=true;updateProjectFileUI();
  try{const [handle]=await window.showOpenFilePicker(projectFilePickerOptions({open:true,startIn:projectFiles.target(bookId)?.handle}));if(handle)await readProject(await handle.getFile(),handle);}
@@ -976,14 +1202,16 @@ async function attachSourceProject(file,{book,figure,panel,previousSource},handl
  if(!/\.(?:plotproject|mifito)$/i.test(file.name))throw Error('.plotproject または .mifito を選択してください。');
  const app=/\.mifito$/i.test(file.name)?'mifito':'plot',id=uid();
  const asset={id,name:file.name,mime:'application/octet-stream',dataUrl:await blobToDataURL(file)};
- let remembered=false;
+ let remembered=false,projectId,fileRoute;
  if(handle){
   const identity=app==='plot'?await openedPlotIdentity(await readPlotIdentity(file),file.name):await readMifitoIdentity(file);
+  projectId=identity.projectId;
   const result=await createProjectFileLinks({app}).opened({file,projectId:identity.projectId,handle,sourceKey:sourceEditKey(book,figure,panel.id,id)});
   remembered=result.remembered;
+  await getCurrentWorkFolders(book);fileRoute=await describeSourceFileRoute(workFolderEntries,handle);
  }
  if(bookId!==book||doc.id!==figure||!doc.objects.includes(panel)||panel.source!==previousSource)return;
- assets.set(id,asset);change(()=>panel.source={app,name:file.name,assetId:id});
+ assets.set(id,asset);change(()=>panel.source={app,name:file.name,assetId:id,...(projectId?{projectId}:{}),...(fileRoute?{fileRoute}:{})});
  toast(remembered?'元プロジェクトを関連付け、このブラウザに保存先を記憶しました':'元プロジェクトを関連付けました');
 }
 $('#sourceInput').addEventListener('change',async event=>{
@@ -1059,6 +1287,8 @@ async function syncMiFiToFigures(result,{app='mifito',guard,anchorPanelId,target
  for(const id of [...plan.matches.filter(m=>m.changed).map(m=>m.imageId),...plan.additions.map(m=>m.imageId)])if(!prepared.has(id))throw Error('反映中に画像の対応が変わりました。もう一度反映してください。');
  const incomingById=new Map(incoming.images.map(image=>[image.imageId,image]));
  const linked=new Map(plan.linked.filter(link=>{const image=incomingById.get(link.imageId);return definitions.has(link.imageId)&&!(image?.unchanged===true&&image.fingerprint!==link.fingerprint);}).map(link=>[link.panelId,link]));
+ const pendingFontSave=[...linked.values()].map(link=>assets.get(link.sourceAssetId)?.pendingFontSave).find(pending=>pending?.projectId===identity.projectId);
+ if(pendingFontSave)project.pendingFontSave={...pendingFontSave,signature:JSON.stringify(identity.images.map(image=>[app==='plot'?image.sheetIndex:image.imageId,image.fingerprint]))};
  const changed=new Map(plan.matches.filter(m=>m.changed).map(m=>[m.panelId,m]));
  const next=figures.map(f=>({...f,objects:f.objects.map(o=>{
   const link=linked.get(o.id);if(!link)return o;const update=changed.get(o.id);
@@ -1068,12 +1298,15 @@ async function syncMiFiToFigures(result,{app='mifito',guard,anchorPanelId,target
    if(!previous)throw Error('反映中に画像が置き換わりました。もう一度反映してください。');
    replacement={assetId:asset.id,...(app==='plot'?replacedImageSize('plot',o,previous.physical,asset.physicalSize):replacedMiFiToImageSize(o,previous.physical,asset.physicalSize,previous.body,asset.mifitoBodySize))};
   }
-  return {...o,...replacement,source:{...o.source,app,name,assetId:project.id,projectId:identity.projectId,imageId:link.imageId,fingerprint:update?update.image.fingerprint:link.fingerprint}};
+  const source={...o.source,app,name,assetId:project.id,projectId:identity.projectId,imageId:link.imageId,fingerprint:update?update.image.fingerprint:link.fingerprint};
+  if(!readSourceFileRoute(source.fileRoute,name)||o.source.projectId&&o.source.projectId!==identity.projectId)delete source.fileRoute;
+  return {...o,...replacement,source};
  })}));
  const destination=next.find(f=>f.id===targetFigureId),added=[];
  if(initialDemo&&revision===0&&!guard){destination.objects=[];destination.name='Fig. 1';}
+ const destinationFrame=pageFrame(destination);
  for(const image of plan.additions){const asset=prepared.get(image.imageId),size=importedImageSize(asset,destination,app),offset=(destination.objects.filter(o=>o.type==='image').length%6)*mm(4);
-  const panel=makeObject('image',{...imageInsertionPoint(destination,size,offset),...size,assetId:asset.id,name:image.name,source:{app,name,assetId:project.id,projectId:identity.projectId,imageId:image.imageId,fingerprint:image.fingerprint,...(transferId?{transferId}: {})}});
+  const panel=makeObject('image',{...imageInsertionPoint(destinationFrame,size,offset),...size,assetId:asset.id,name:image.name,source:{app,name,assetId:project.id,projectId:identity.projectId,imageId:image.imageId,fingerprint:image.fingerprint,...(transferId?{transferId}: {})}});
   destination.objects.push(panel);added.push(panel.id);
  }
  const newAssets=new Map([...prepared.values()].map(a=>[a.id,a]));newAssets.set(project.id,project);
@@ -1081,6 +1314,7 @@ async function syncMiFiToFigures(result,{app='mifito',guard,anchorPanelId,target
  figures=next;doc=figures.find(f=>f.id===activeId);if(initialDemo&&revision===0&&!guard)initialDemo=false;
  if(doc.id===targetFigureId&&added.length)selection=added;record(before);(app==='plot'?plotIdentities:mifitoIdentities).set(project.id,Promise.resolve(identity));
  const done=response();
+ if(pendingFontSave)scanFontSources(pendingFontProjects(figures,assets));
  try{const rev=revision;await saveDraft(snapshot(),assets);if(revision===rev)$('#saveStatus').textContent='ブラウザに保存済み';toast(done.message);}
  catch{toast(done.message+'。自動保存できないためCtrl+Sで保存してください。');}
  return done;
@@ -1114,6 +1348,7 @@ function editSource(o,{figureId=doc.id,lookupOriginal=true}={}){
     locate();if(gesture)endGesture(null,true);finishText();const target=locate(),before=snapshot();
     Object.assign(target,app==='mifito'?replacedMiFiToImageSize(target,null,image.physicalSize,null,image.mifitoBodySize):replacedImageSize(app,target,previousSize,image.physicalSize));
     assets.set(image.id,image);assets.set(project.id,project);target.assetId=image.id;target.source={...target.source,app:result.app,name:result.sourceName,assetId:project.id};
+    if(!readSourceFileRoute(target.source.fileRoute,result.sourceName))delete target.source.fileRoute;
     expectedSourceAsset=project.id;record(before);toast('元アプリの編集結果を反映しました');
     return {editKey:sourceEditKey(editingBook,documentId,panelId,expectedSourceAsset)};
    }catch(error){toast('反映できませんでした: '+error.message);throw error;}
@@ -1122,32 +1357,94 @@ function editSource(o,{figureId=doc.id,lookupOriginal=true}={}){
  return bridge;
 }
 
-function buildExport({office=false}={}){finishText();const out=el('svg',{xmlns:ns,width:`${toMM(doc.width)}mm`,height:`${toMM(doc.height)}mm`,viewBox:`0 0 ${doc.width} ${doc.height}`});for(const o of doc.objects){const g=el('g');drawContent(o,g,true);g.removeAttribute('data-id');g.removeAttribute('style');out.append(g);}return office?serializeOfficeSVG(out):new XMLSerializer().serializeToString(out);}
-function validateBook(raw){if(raw.format!=='figure-studio-book'||raw.version!==1||!Array.isArray(raw.figures)||!raw.figures.length||raw.figures.length>100)throw Error('Figureの構成が不正です（最大100枚）。');const ids=new Set();const figs=raw.figures.map(f=>{const d=validateDocument(f);if(typeof d.id!=='string'||ids.has(d.id))throw Error('Figure IDが不正です。');ids.add(d.id);return d;});return {format:'figure-studio-book',version:1,id:typeof raw.id==='string'?raw.id:uid(),activeId:ids.has(raw.activeId)?raw.activeId:figs[0].id,figures:figs};}
+const exportBackground=$('#exportBackground'),exportBackgroundColor=$('#exportBackgroundColor'),exportBackgroundButton=$('#pickExportBackground');
+const exportBackgroundKey='figure-studio-export-background';
+try{
+ const saved=JSON.parse(localStorage.getItem(exportBackgroundKey)??'null'),color=normalizePaletteColor(saved?.color);
+ if(saved?.mode==='solid')exportBackground.value='solid';
+ if(color&&color!=='none')exportBackgroundColor.value=color;
+}catch{}
+const exportColorPanel=createColorPanel({
+ dialog:$('#exportColorPanel'),
+ isDisabled:()=>exportBackground.value!=='solid',
+ onChoose(value){exportBackgroundColor.value=value;updateExportBackground(true);}
+});
+function updateExportBackground(save=false){
+ exportBackgroundButton.hidden=exportBackground.value!=='solid';
+ exportBackgroundButton.firstElementChild.style.backgroundColor=exportBackgroundColor.value;
+ exportBackgroundButton.setAttribute('aria-label',`背景色を選ぶ（${exportBackgroundColor.value.toUpperCase()}）`);
+ if(save)try{localStorage.setItem(exportBackgroundKey,JSON.stringify({mode:exportBackground.value,color:exportBackgroundColor.value}));}catch{}
+ exportColorPanel.update();
+}
+exportBackground.addEventListener('change',()=>updateExportBackground(true));
+exportBackgroundButton.addEventListener('click',()=>exportColorPanel.open(exportBackgroundColor,'書き出しの背景色',{anchor:exportBackgroundButton}));
+updateExportBackground();
+function exportBackgroundFill(){return exportBackground.value==='solid'?exportBackgroundColor.value:null;}
+
+function buildExport({office=false,background=null,frame,fontStyle=''}={}){
+ finishText();frame??=pageFrame(doc);
+ const out=el('svg',{xmlns:ns,width:`${toMM(frame.width)}mm`,height:`${toMM(frame.height)}mm`,viewBox:canvasViewBox(frame)});
+ if(fontStyle)out.append(el('style',{},fontStyle));
+ if(background)out.append(el('rect',{...frame,fill:background}));
+ for(const o of doc.objects){const g=el('g');drawContent(o,g,true);g.removeAttribute('data-id');g.removeAttribute('style');out.append(g);}
+ return office?serializeOfficeSVG(out):new XMLSerializer().serializeToString(out);
+}
+function validateBook(raw){
+ if(raw.format!=='figure-studio-book'||raw.version!==1||!Array.isArray(raw.figures)||!raw.figures.length||raw.figures.length>100)throw Error('Figureの構成が不正です（最大100枚）。');
+ const ids=new Set(),figures=raw.figures.map(figure=>{
+  const doc=validateDocument(figure);
+  if(typeof doc.id!=='string'||ids.has(doc.id))throw Error('Figure IDが不正です。');
+  ids.add(doc.id);
+  for(const {source} of doc.objects)if(source?.fileRoute&&!readSourceFileRoute(source.fileRoute,source.name))delete source.fileRoute;
+  return doc;
+ });
+ return {format:'figure-studio-book',version:1,id:typeof raw.id==='string'?raw.id:uid(),activeId:ids.has(raw.activeId)?raw.activeId:figures[0].id,figures};
+}
 function safeName(s){return s.replace(/[\\/:*?"<>|]/g,'_').slice(0,120)||'Figure';}
 async function prepareFigureExport(){finishText();const figureId=doc.id;for(let attempt=0;attempt<3;attempt++){const keys=doc.objects.filter(o=>o.type==='text').map(o=>texRenderer.key(o)).join('\n');await texRenderer.prepare(doc.objects);if(doc.id!==figureId)throw Error('Figureが切り替わりました。書き出すFigureでもう一度実行してください。');if(keys===doc.objects.filter(o=>o.type==='text').map(o=>texRenderer.key(o)).join('\n'))return;}throw Error('文字の編集中です。確定してからもう一度書き出してください。');}
-async function exportSVG(){try{await prepareFigureExport();download(new Blob([buildExport({office:true})],{type:'image/svg+xml'}),`${safeName(doc.name)}.svg`);toast('SVGを保存しました（透明背景・PowerPoint対応・ベクター）');}catch(error){toast(error.message);}}
+async function exportSVG(){const background=exportBackgroundFill();try{const fontStyle=await prepareExportFonts();download(new Blob([buildExport({office:true,background,fontStyle})],{type:'image/svg+xml'}),`${safeName(doc.name)}.svg`);toast(`SVGを保存しました（${background||'透明'}背景・PowerPoint対応・ベクター）`);}catch(error){toast(error.message);}}
+async function prepareExportFonts(){
+ await prepareFigureExport();
+ const figure=doc,atRevision=revision,labels=showPanelLabels;
+ const style=await studioFontStyle(figure.objects.filter(object=>labels||!object.panelLabel).map(object=>object.type==='text'?object.fontFamily:assets.get(object.assetId)?.mifitoStudioFont));
+ if(figure!==doc||atRevision!==revision||labels!==showPanelLabels)throw Error('書き出し準備中にFigureが変わりました。もう一度お試しください。');
+ return style;
+}
 function withPNGResolution(blob,dpi){return preparePNG(blob,dpi);}
 async function exportPNG(){
+ const background=exportBackgroundFill(),dpi=Number($('#exportDpi').value);
  let canvas,url;
  try{
-  await prepareFigureExport();
-  const dpi=Number($('#exportDpi').value),w=Math.round(doc.width/72*dpi),h=Math.round(doc.height/72*dpi),name=safeName(doc.name);
+  const fontStyle=await prepareExportFonts();
+  const frame=pageFrame(doc),w=Math.round(frame.width/72*dpi),h=Math.round(frame.height/72*dpi),name=safeName(doc.name);
   if(w*h>100000000||w>16384||h>16384)throw Error('出力が大きすぎます。DPIまたは用紙サイズを下げてください。');
   toast('PNGを書き出しています…');
-  url=URL.createObjectURL(new Blob([buildExport()],{type:'image/svg+xml'}));
+  url=URL.createObjectURL(new Blob([buildExport({frame,fontStyle})],{type:'image/svg+xml'}));
   const img=new Image();img.src=url;await img.decode();
-  canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;canvas.getContext('2d').drawImage(img,0,0,w,h);
+  canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+  const context=canvas.getContext('2d');
+  if(background){context.fillStyle=background;context.fillRect(0,0,w,h);}
+  context.drawImage(img,0,0,w,h);
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw Error('PNGの生成に失敗しました');
   canvas.width=canvas.height=1;
   toast('PNGを圧縮しています（画質維持）…');
   const output=await withPNGResolution(blob,dpi);
   download(output,`${name}_${dpi}dpi.png`);
-  toast(`${w} × ${h} px・${dpi} dpi・透明背景・${(output.size/1000000).toFixed(1)} MBで保存しました`);
+  toast(`${w} × ${h} px・${dpi} dpi・${background||'透明'}背景・${(output.size/1000000).toFixed(1)} MBで保存しました`);
  }catch(error){toast(error.message);}
  finally{if(canvas)canvas.width=canvas.height=1;if(url)URL.revokeObjectURL(url);}
 }
-async function exportPDF(){const win=window.open('','figure-studio-print');if(!win){toast('PDF保存用の別タブを許可してください');return;}try{await prepareFigureExport();const s=buildExport();win.document.open();win.document.write(`<!doctype html><html><head><title>Figure PDF</title><style>@page{size:${toMM(doc.width)}mm ${toMM(doc.height)}mm;margin:0}html,body{margin:0;padding:0}svg{display:block;width:${toMM(doc.width)}mm;height:${toMM(doc.height)}mm}@media screen{body{background:#ddd;padding:20px}svg{background:white}}</style></head><body>${s}</body></html>`);win.document.close();Promise.all([win.document.fonts.ready,...[...win.document.querySelectorAll('svg image')].map(i=>{const image=new win.Image();image.src=i.getAttribute('href');return image.decode();})]).then(()=>win.print()).catch(()=>toast('画像の読み込みが完了しませんでした。SVG保存をお使いください'));toast('印刷画面で「PDFに保存」、倍率100%、余白なしを選んでください');}catch(error){win.close();toast(error.message);}}
+async function exportPDF(){
+ const background=exportBackgroundFill(),win=window.open('','figure-studio-print');
+ if(!win){toast('PDF保存用の別タブを許可してください');return;}
+ try{
+  const fontStyle=await prepareExportFonts();
+  const frame=pageFrame(doc),width=toMM(frame.width),height=toMM(frame.height),s=buildExport({background,frame,fontStyle});
+  win.document.open();win.document.write(`<!doctype html><html><head><title>Figure PDF</title><style>@page{size:${width}mm ${height}mm;margin:0}html,body{margin:0;padding:0}svg{display:block;width:${width}mm;height:${height}mm;print-color-adjust:exact;-webkit-print-color-adjust:exact}@media screen{body{background:#ddd;padding:20px}svg{background:white}}</style></head><body>${s}</body></html>`);win.document.close();
+  Promise.all([win.document.fonts.ready,...[...win.document.querySelectorAll('svg image')].map(i=>{const image=new win.Image();image.src=i.getAttribute('href');return image.decode();})]).then(()=>win.print()).catch(()=>toast('画像の読み込みが完了しませんでした。SVG保存をお使いください'));
+  toast('印刷画面で「PDFに保存」、倍率100%、余白なしを選んでください');
+ }catch(error){win.close();toast(error.message);}
+}
 
 svg.addEventListener('contextmenu',e=>{e.preventDefault();finishText();const id=e.target.closest('[data-id]')?.dataset.id;if(id&&!selection.includes(id)){const target=doc.objects.find(object=>object.id===id);setSelection([id],{scope:target?.groupId===groupScope?groupScope:null});}const menu=$('#contextMenu');menu.replaceChildren();for(const[label,action,key]of [...(doc.objects.find(object=>object.id===id)?.groupId?[['グループ内を個別選択','select-member','Ctrl / ⌘＋クリック']]:[]),...(groupScope?[['グループ全体へ戻る','select-group','Esc']]:[]),['複製','duplicate','Ctrl+D'],['最前面へ','front','Alt → 3'],['最背面へ','back','Alt → 4'],['一段前へ','forward',''],['一段後ろへ','backward',''],['左揃え','align-left','Alt → 5 → L'],['グループ化','group','Ctrl+G'],['グループ解除（1階層）','ungroup','Ctrl+Shift+G'],['全グループ解除','ungroup-all','Ctrl+Shift+A → G'],['固定 / 解除','lock',''],['元アプリで編集','edit-source',''],['削除','delete','Delete']]){const b=document.createElement('button');b.type='button';b.textContent=label;const k=document.createElement('kbd');k.textContent=shortcutLabel(key);b.append(k);b.onclick=()=>{menu.hidden=true;execute(action,{id});svg.focus();};menu.append(b);}menu.hidden=false;menu.style.left=`${Math.min(e.clientX,innerWidth-250)}px`;menu.style.top=`${Math.min(e.clientY,innerHeight-450)}px`;});
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#contextMenu'))$('#contextMenu').hidden=true;for(const d of $$('details:not(.sidebar-text-panel)[open]'))if(!d.contains(e.target))d.open=false;});

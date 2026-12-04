@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {makeObject,newDocument,toMM,validateDocument} from '../model.mjs';
+import {canvasFrame,canvasViewBox} from '../canvas-sizing.mjs';
 import {createTexRenderer,makeTexLayout} from '../tex.mjs';
 import {renderTextPaint} from '../text-paint.mjs';
 
@@ -31,20 +32,31 @@ const flatten=nodes=>nodes.flatMap(node=>[node,...flatten(node.children)]);
 
 // Exercise the app's real preparation, drawing and download boundary with a
 // deferred converter, without loading a browser or replacing its export logic.
-function harness(objects,texRenderer,{onFinishText=()=>{}}={}){
- const initialDoc={...newDocument(),name:'TeX Figure',objects},downloads=[],messages=[];let exported;
+function harness(objects,texRenderer,{onFinishText=()=>{},canvasSizing,background=null}={}){
+ const initialDoc={...newDocument(),name:'TeX Figure',objects,canvasSizing},downloads=[],messages=[];let exported;
  class Serializer{serializeToString(node){exported=node;return serialize(node);}}
- const api=Function('initialDoc','texRenderer','el','toMM','XMLSerializer','renderTextPaint','download','toast','onFinishText','lineStrokeAttributes','serializeOfficeSVG',
-  `let doc=initialDoc,finished=0,editingId=null,scale=1,showPanelLabels=true;const ns='http://www.w3.org/2000/svg',measure={measureText:text=>({width:text.length*10})};
+ const api=Function('initialDoc','texRenderer','el','toMM','XMLSerializer','renderTextPaint','download','toast','onFinishText','lineStrokeAttributes','serializeOfficeSVG','pageFrame','canvasViewBox','exportBackgroundFill',
+  `let doc=initialDoc,finished=0,editingId=null,scale=1,showPanelLabels=true,revision=0;const ns='http://www.w3.org/2000/svg',measure={measureText:text=>({width:text.length*10})},studioFontStyle=async()=>'';
    const uid=()=> 'export-tex',safeName=name=>name;
    function finishText(){finished++;onFinishText(doc);}`+
   section('function transform(','function drawContent(')+section('function drawContent(','function render(){')+
   section('function buildExport(','function validateBook(')+
   section('async function prepareFigureExport(){','function withPNGResolution(')+
   'return {prepareFigureExport,exportSVG,buildExport,setDocument(value){doc=value;},get doc(){return doc;},get finished(){return finished;}};'
- )(initialDoc,texRenderer,el,toMM,Serializer,renderTextPaint,(blob,name)=>downloads.push({blob,name}),message=>messages.push(message),onFinishText,lineStrokeAttributes,node=>new Serializer().serializeToString(node));
+ )(initialDoc,texRenderer,el,toMM,Serializer,renderTextPaint,(blob,name)=>downloads.push({blob,name}),message=>messages.push(message),onFinishText,lineStrokeAttributes,node=>new Serializer().serializeToString(node),canvasFrame,canvasViewBox,()=>background);
  return {api,downloads,messages,get exported(){return exported;}};
 }
+
+test('the fill covers the fitted viewBox and precedes all Figure artwork',async()=>{
+ const renderer=createTexRenderer({measure}),objects=[makeObject('text',{x:50,y:-40,w:120,h:80,text:'Figure label'})];
+ const canvasSizing={width:'auto',height:'auto',margin:5};
+ const solid=harness(objects,renderer,{canvasSizing,background:'#1a2b3c'});
+ await solid.api.exportSVG();
+ assert.match(await solid.downloads[0].blob.text(),/viewBox="45 -45 130 90"><rect x="45" y="-45" width="130" height="90" fill="#1a2b3c"/);
+ const transparent=harness(objects,renderer,{canvasSizing});
+ await transparent.api.exportSVG();
+ assert.match(await transparent.downloads[0].blob.text(),/viewBox="45 -45 130 90"><g/);
+});
 
 test('SVG export waits for pending math and emits vectors after finishing text input',async()=>{
  const pending=deferred(),calls=[],object=text({text:'未確定'}),renderer=createTexRenderer({measure,convert:async expression=>{calls.push(expression);return pending.promise;}});

@@ -1,6 +1,6 @@
-import {MAX_SHEET_SOURCES,groupSheetSources,copySheetSources} from './sheet-sources.mjs?v=350ab99f2d1c';
-import {createProjectFileLinks,portableFileLink,workFolderLookup} from './project-file-links.mjs?v=350ab99f2d1c';
-import {chooseProjectFileAction} from './project-file-dialog.mjs?v=350ab99f2d1c';
+import {MAX_SHEET_SOURCES,groupSheetSources,copySheetSources} from './sheet-sources.mjs?v=5cfb9085dbdb';
+import {createProjectFileLinks,portableFileLink,workFolderLookup} from './project-file-links.mjs?v=5cfb9085dbdb';
+import {chooseProjectFileAction} from './project-file-dialog.mjs?v=5cfb9085dbdb';
 import {createAnnotationFormatDialog} from './annotation-format-dialog.mjs?v=d08c8b9af140';
 import {formatTargets,applyAnnotationFormat} from './annotation-format.mjs?v=d08c8b9af140';
 import {localFontFaces} from './local-font-faces.mjs?v=d08c8b9af140';
@@ -9,15 +9,15 @@ import {statisticNumber,statisticAvailable,statisticFormat,defaultStatisticForma
 import {createMatrixEditor} from './matrix-editor.mjs?v=d08c8b9af140';
 import {isMatrixPlot,isCombinedHistogram,matrixColorbarVisible} from './matrix-model.mjs?v=d08c8b9af140';
 import {createFileProgress} from './file-progress.mjs?v=file-open-1';
-import {setupFigureBridge,getFigureBridgeContext} from './bridge-host.mjs?v=350ab99f2d1c';
+import {setupFigureBridge,getFigureBridgeContext} from './bridge-host.mjs?v=5cfb9085dbdb';
 import {setupDirectSendButton,getFigureWorkspace} from './direct-transfer.mjs?v=baaeeccc3ee1';
 import {identifyPlotProject,openedPlotIdentity,plotSheetIndex,currentPlotImageId,resolvePlotImage,savedPlotProjectId,mergePlotCheckpoint,samePlotCheckpoint,createPlotAcknowledgements} from './plot-sync.mjs?v=d08c8b9af140';
 import { compactHelp, documentSaver, filePickerOptions } from "./ui-common.js?v=9127ec4c4f31";
 import { UNIT_FAMILIES, unitSuggestion, unitConversion, convertAxisUnit } from "./units.js?v=9127ec4c4f31";
 import { parsePastedTable, pastedTableCSV } from "./data-paste.js?v=9127ec4c4f31";
-import { configForSheet, sheetFileStem, zipFiles } from "./sheets.js?v=350ab99f2d1c";
-import { USER_PRESET_KEY, USER_PRESET_FILE_LIMIT, captureUserPreset, encodeUserPresets, decodeUserPresets, readUserPresets, writeUserPresets, upsertUserPreset, renameUserPreset, mergeUserPresets, applyUserPreset, userPresetName } from "./user-presets.js?v=350ab99f2d1c";
-import { APP_VERSION, COLORS, UNIT_GROUPS, makeProject as encodePlotProject, parseProject, PROJECT_MAX_SIZE, applyPreset, createSeries, initialSeries, initialCombinedSeries, defaultAxes, makeSettings, restoreSettings, safeStem, sampleCSV, zoomAt, shiftCoordinate, snapPoint, parseCoefficient } from "./state.js?v=350ab99f2d1c";
+import { configForSheet, sheetFileStem, zipFiles } from "./sheets.js?v=5cfb9085dbdb";
+import { USER_PRESET_KEY, USER_PRESET_FILE_LIMIT, captureUserPreset, encodeUserPresets, decodeUserPresets, readUserPresets, writeUserPresets, upsertUserPreset, renameUserPreset, mergeUserPresets, applyUserPreset, userPresetName } from "./user-presets.js?v=5cfb9085dbdb";
+import { APP_VERSION, COLORS, UNIT_GROUPS, makeProject as encodePlotProject, parseProject, PROJECT_MAX_SIZE, applyPreset, createSeries, initialSeries, initialCombinedSeries, defaultAxes, makeSettings, restoreSettings, safeStem, sampleCSV, zoomAt, shiftCoordinate, snapPoint, parseCoefficient } from "./state.js?v=5cfb9085dbdb";
 
 import {alignmentOffsets} from './object-layout.mjs?v=27ae7675c457';
 import {createDataEditor} from './data-editor.mjs?v=27ae7675c457';
@@ -31,7 +31,7 @@ let annotationFormatDialog=null;
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 const fileProgress=createFileProgress();
-const APP_BUILD = '350ab99f2d1c';
+const APP_BUILD = '5cfb9085dbdb';
 window.FigureAppRelease?.assertRunning({version:APP_VERSION,build:APP_BUILD});
 function makeProject(settings,data,fonts,workspace={}){
   const live=sourceData&&data.filename===sourceData.filename&&(data.bytes===sourceData.bytes||data.files&&data.files===sourceData.files);
@@ -505,7 +505,7 @@ function fatal(message) {
 }
 
 function startWorker() {
-  worker = new Worker(new URL("./worker.js?v=350ab99f2d1c", import.meta.url), { type: "module" });
+  worker = new Worker(new URL("./worker.js?v=5cfb9085dbdb", import.meta.url), { type: "module" });
   worker.onmessage = async ({ data }) => {
     if (data.type === "progress") {
       if(data.id)requests.get(data.id)?.progressTask?.stage(data.text,{completed:data.completed,total:data.total,unit:data.unit||''});
@@ -2448,6 +2448,7 @@ async function prepareSourceProjectSave({saveAs=false,host=window,choose=chooseP
           if(savedId!==currentId){delete sourceData.figureStudioLegacyProjectId;figureBridgeBaseline=null;figureBridgePreservedOnReconnect=false;figureStudioBridge?.resetWorkspaceBinding();}
           else if(figureBridgeBaseline?.source===savingSource)figureBridgeBaseline={...figureBridgeBaseline,source:sourceData};
         }
+        if(!target.saveAs&&target.handle)try{await workFolderWatch?.remember?.({projectId:savedId,name:target.name,handle:target.handle});}catch{/* The source is saved even if the folder cannot be resolved. */}
         if(studioWorkFolderWatch)studioWorkFolderWatch.candidate=null;
         projectHandle=target.handle || null;projectFilename=savedName;projectFileLink=remembered.link;plotCollectionCache=null;savedProjectState=savedState;
         status(target.handle?`${savedName} を保存しました。${remembered.remembered?'元ファイルへの保存先をこのブラウザに記憶しました。':'保存先をブラウザに記憶できなかったため、Studioから開き直す際は元ファイルを選び直してください。'}`:'プロジェクトをダウンロードしました。このブラウザではファイルへ直接上書きできません。','ready');
@@ -3802,14 +3803,14 @@ function clearStudioWorkFolderWatch(){
   studioWorkFolderWatch?.invalidate();
   studioWorkFolderWatch=null;
 }
-function watchStudioWorkFolder({editKey,sourceName,getWorkFolder,subscribeWorkFolder,findWorkFolderSource}){
+function watchStudioWorkFolder({editKey,sourceName,getWorkFolder,subscribeWorkFolder,findWorkFolderSource,rememberWorkFolderSource}){
   if(!editKey||typeof getWorkFolder!=='function'){clearStudioWorkFolderWatch();return;}
   const previous=studioWorkFolderWatch;
   const candidate=previous?.editKey===editKey?previous.candidate:null;
   if(candidate)previous.candidate=null;
   clearStudioWorkFolderWatch();
   let controller,refreshPending=false,pendingMatch=null;
-  const watch={editKey,candidate,directory:null,cancel:()=>controller?.abort(),unsubscribe:null};
+  const watch={editKey,candidate,directory:null,cancel:()=>controller?.abort(),unsubscribe:null,remember:rememberWorkFolderSource};
   watch.invalidate=()=>{
     const old=watch.candidate;watch.candidate=null;
     if(!projectHandle){projectFiles.setMatch(projectFileLink,null);updateButtons();}
@@ -3827,6 +3828,7 @@ function watchStudioWorkFolder({editKey,sourceName,getWorkFolder,subscribeWorkFo
     controller=new AbortController();
     const {signal}=controller;
     const stillCurrent=()=>!signal.aborted&&matchesRoute()&&sourceData?.figureStudioProjectId===projectId&&projectFilename===editingName&&projectFileLink===link;
+    projectFiles.setMatch(link,'checking');updateButtons();
     const readDirectory=async()=>{
       const directory=await getWorkFolder();
       if(!stillCurrent()||!directory)return null;
@@ -3842,15 +3844,15 @@ function watchStudioWorkFolder({editKey,sourceName,getWorkFolder,subscribeWorkFo
         match=workFolderLookup(await findWorkFolderSource({projectId,name},signal));
       }else{
         const directory=await readDirectory();
-        if(!directory)return;
-        match=workFolderLookup(await projectFiles.findInWorkFolder({projectId,name,link,sourceKey:editKey,directory,signal}));
+        if(directory)match=workFolderLookup(await projectFiles.findInWorkFolder({projectId,name,link,sourceKey:editKey,directory,signal}));
       }
-      if(!stillCurrent()||!match)return;
+      if(!stillCurrent())return;
+      if(!match){projectFiles.setMatch(link,null);updateButtons();return;}
       pendingMatch={match,link,stillCurrent};
       watch.applyMatch();
       const matchStatus=await projectFiles.checkMatch({handle:projectHandle,lookup:match,link});
       if(stillCurrent()){projectFiles.setMatch(link,matchStatus);updateButtons();}
-    })().catch(()=>{});
+    })().catch(()=>{if(stillCurrent()){projectFiles.setMatch(link,null);updateButtons();}});
   };
   watch.getMatch=()=>{
     if(pendingMatch&&!pendingMatch.stillCurrent())pendingMatch=null;
@@ -4084,6 +4086,14 @@ async function restoreFigureWorkspace(snapshot){
 }
 window.FigureStudioWorkspaceState={version:1,app:'plot',capture:captureFigureWorkspace,async validate(snapshot){return validateFigureWorkspaceState(snapshot==null?null:structuredClone(snapshot));},restore:restoreFigureWorkspace,signature:figureWorkspaceSignature,hasWork:figureWorkspaceHasWork,getBusy:figureWorkspaceBusy,
  sourceSaveReady:sourceProjectSaveReady,prepareSourceSave:prepareSourceProjectSave,
+ sourceFontInfo(){return {projectId:sourceData?.figureStudioProjectId,dirty:loading||exporting||figureBridgePendingInput()||hasUnsavedChanges()};},
+ async refreshStudioFontSource({previousProjectId,blob,handle,name,sourceKey}){
+  const live=this.sourceFontInfo();if(live.projectId!==previousProjectId||live.dirty)return false;
+  const file=new File([blob],name,{type:blob.type});sourceHandles.set(file,handle);
+  const success=await readProject(file,undefined,{fromBridge:true,sourceKey,force:true});
+  if(success){figureStudioBridge?.resetWorkspaceBinding();figureBridgeBaseline=null;}
+  return success;
+ },
  release:{version:APP_VERSION,build:APP_BUILD},
  setUpdateReloading(value){updateReloading=!!value;},
  captureReloadHandles(){return sourceData||projectHandle?structuredClone({projectId:sourceData?.figureStudioProjectId??null,handles:{projectHandle:studioWorkFolderWatch?.candidate?.handle===projectHandle?null:projectHandle,projectFilename,sourceHandle,sourceDirectory,saveDirectory,dataFileHandles}}):null;},

@@ -42,7 +42,7 @@ export function rotateOrFlip(doc,ids,action,options={}){
 }
 export function align(doc,ids,mode,target='selection',options={}){
  const units=selectionUnits(doc,ids,options);if(!units.length)return;
- const b=target==='page'?{x:0,y:0,w:doc.width,h:doc.height}:bounds(units.flat());
+ const b=target==='page'?(options.page??{x:0,y:0,w:doc.width,h:doc.height}):bounds(units.flat());
  for(const unit of units){const q=bounds(unit);let dx=0,dy=0;
  if(mode==='left')dx=b.x-q.x;if(mode==='center')dx=b.x+b.w/2-q.x-q.w/2;if(mode==='right')dx=b.x+b.w-q.x-q.w;
  if(mode==='top')dy=b.y-q.y;if(mode==='middle')dy=b.y+b.h/2-q.y-q.h/2;if(mode==='bottom')dy=b.y+b.h-q.y-q.h;
@@ -51,13 +51,14 @@ export function align(doc,ids,mode,target='selection',options={}){
 export function distribute(doc,ids,axis,options={}){const units=selectionUnits(doc,ids,options);if(units.length<3)return;const p=axis==='h'?'x':'y',s=axis==='h'?'w':'h';units.sort((a,b)=>bounds(a)[p]-bounds(b)[p]);const first=bounds(units[0]),last=bounds(units.at(-1));const gap=(last[p]+last[s]-first[p]-units.reduce((sum,u)=>sum+bounds(u)[s],0))/(units.length-1);let pos=first[p];for(const unit of units){const b=bounds(unit),d=pos-b[p];unit.forEach(o=>o[p]+=d);pos+=b[s]+gap;}}
 export function reorder(doc,ids,mode,options={}){const set=new Set(selectionUnits(doc,ids,options).flat().map(o=>o.id));if(mode==='front')doc.objects=[...doc.objects.filter(o=>!set.has(o.id)),...doc.objects.filter(o=>set.has(o.id))];if(mode==='back')doc.objects=[...doc.objects.filter(o=>set.has(o.id)),...doc.objects.filter(o=>!set.has(o.id))];if(mode==='forward')for(let i=doc.objects.length-2;i>=0;i--)if(set.has(doc.objects[i].id)&&!set.has(doc.objects[i+1].id))[doc.objects[i],doc.objects[i+1]]=[doc.objects[i+1],doc.objects[i]];if(mode==='backward')for(let i=1;i<doc.objects.length;i++)if(set.has(doc.objects[i].id)&&!set.has(doc.objects[i-1].id))[doc.objects[i],doc.objects[i-1]]=[doc.objects[i-1],doc.objects[i]];}
 export function autoLayout(doc,ids,kind='grid',options={}){
- const units=selectionUnits(doc,ids,options);if(!units.length)return;const m=Math.min(mm(8),Math.min(doc.width,doc.height)*.1),W=doc.width-2*m,H=doc.height-2*m;
+ const units=selectionUnits(doc,ids,options);if(!units.length)return;
+ const {x,y,w,h}=options.page??{x:0,y:0,w:doc.width,h:doc.height},m=Math.min(mm(8),Math.min(w,h)*.1),W=w-2*m,H=h-2*m;
  const cols=Math.max(1,Math.min(units.length,Math.ceil(Math.sqrt(units.length*W/H)))),rows=Math.ceil(units.length/cols);
  // Preserve positive cells for small pages and large selections.
  const gap=Math.min(mm(5),W/(cols*4),H/((kind==='hero'?units.length:rows)*4));
  units.forEach((unit,i)=>{let cell={x:m+(i%cols)*(W+gap)/cols,y:m+Math.floor(i/cols)*(H+gap)/rows,w:(W-gap*(cols-1))/cols,h:(H-gap*(rows-1))/rows};
  if(kind==='hero'&&units.length>1){cell=i===0?{x:m,y:m,w:W*.56-gap/2,h:H}:{x:m+W*.56+gap/2,y:m+(i-1)*(H+gap)/(units.length-1),w:W*.44-gap/2,h:(H-gap*(units.length-2))/(units.length-1)};}
- const b=bounds(unit),scale=Math.min(cell.w/Math.max(b.w,1),cell.h/Math.max(b.h,1));for(const o of unit){o.x=cell.x+(cell.w-b.w*scale)/2+(o.x-b.x)*scale;o.y=cell.y+(cell.h-b.h*scale)/2+(o.y-b.y)*scale;o.w*=scale;o.h*=scale;}
+ const b=bounds(unit),scale=Math.min(cell.w/Math.max(b.w,1),cell.h/Math.max(b.h,1));for(const o of unit){o.x=x+cell.x+(cell.w-b.w*scale)/2+(o.x-b.x)*scale;o.y=y+cell.y+(cell.h-b.h*scale)/2+(o.y-b.y)*scale;o.w*=scale;o.h*=scale;}
  });
 }
 export class History{
@@ -72,6 +73,12 @@ export function validateDocument(input){
  if(input?.format!=='figure-studio'||input.version!==1||!Array.isArray(input.objects)||input.objects.length>3000)throw Error('対応しているFigure Studioプロジェクトではありません。');
  const finite=(v,lo,hi)=>typeof v==='number'&&Number.isFinite(v)&&v>=lo&&v<=hi;
  if(!finite(input.width,mm(10),mm(2000))||!finite(input.height,mm(10),mm(2000)))throw Error('用紙サイズが不正です。');
+ if(input.canvasSizing!==undefined){
+  const sizing=input.canvasSizing;
+  if(!sizing||!['fixed','auto'].includes(sizing.width)||!['fixed','auto'].includes(sizing.height)||
+     sizing.margin!==undefined&&!finite(sizing.margin,0,mm(100))||
+     sizing.x!==undefined&&!finite(sizing.x,-5000000,5000000)||sizing.y!==undefined&&!finite(sizing.y,-5000000,5000000))throw Error('キャンバスの設定が不正です。');
+ }
  const seen=new Set();for(const o of input.objects){
   if(!o||!types.has(o.type)||typeof o.id!=='string'||!o.id||o.id.length>200||seen.has(o.id))throw Error('オブジェクトが不正です。');seen.add(o.id);
   for(const p of ['x','y','w','h'])if(!finite(o[p],-1e6,1e6))throw Error('配置が不正です。');

@@ -39,7 +39,16 @@ export function createWorkspaceSession({editor,active=()=> 'studio',show=()=>{},
   const release=()=>{if(released)return;released=true;busy=false;lock(false);};
   try{
    const editors=[];
-   for(const app of APPS){const api=await editor(app,false);if(api)editors.push({app,api});}
+   for(const app of APPS){
+    const api=await editor(app,false);if(!api)continue;
+    const live=api.sourceFontInfo?.();
+    if(live&&options.pendingProjects?.some(project=>project.app===app&&project.projectId===live.projectId)){
+     if(live.dirty)throw Error(`${app==='plot'?'PlotLauncher':'MiFiTo'}に同じ元プロジェクトの未保存の編集があります。先にStudioへ反映してください。`);
+     continue;
+    }
+    editors.push({app,api});
+   }
+   editors.push(...(options.additionalEditors||[]));
    return await prepareSourceProjectSaves({...options,editors,release});
   }catch(error){release();throw error;}
  }

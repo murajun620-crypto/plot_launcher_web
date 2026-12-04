@@ -42,6 +42,17 @@ function uniqueReferences(root,prefix){
  }
 }
 
+export function studioInlineSVG(url,id){
+ const root=parseSVG(svgDataText(url));
+ for(const style of root.querySelectorAll('style'))style.remove();
+ for(const node of elements(root)){
+  node.removeAttribute('class');node.removeAttribute('tabindex');node.removeAttribute('pointer-events');
+  for(const attribute of [...node.attributes])if(attribute.name.startsWith('data-')&&!attribute.name.startsWith('data-mifito-'))node.removeAttribute(attribute.name);
+ }
+ uniqueReferences(root,id);
+ return root;
+}
+
 function inlineImages(root,state,depth=0){
  if(depth>16)throw Error('SVG画像の入れ子が深すぎます。');
  for(const image of [...root.querySelectorAll('image')]){

@@ -4,6 +4,17 @@ import {createProjectFileLinks,fileFingerprint,portableFileLink} from '../projec
 import {chooseProjectFileAction} from '../project-file-dialog.mjs';
 
 const projectId='project-1111111111111111',otherId='project-2222222222222222';
+test('the recorded Studio path takes precedence over an older remembered handle and checks the file version',async()=>{
+ const f=setup('plot',{answers:['overwrite']});
+ const previous=fileHandle(f.name),current=fileHandle(f.name,'updated on another PC');
+ const {link}=await f.api.opened({file:await previous.getFile(),projectId,handle:previous});
+ const lookup={name:f.name,handle:current,verified:true,sameName:true,multiple:false,linkedPath:true};
+ assert.equal(await f.api.checkMatch({handle:previous,lookup,link}),'different');
+ const target=await f.api.prepare({projectId,name:f.name,link,handle:previous,knownSource:true,getWorkFolderTarget:()=>lookup});
+ assert.equal(target.handle,current);
+ assert.deepEqual(f.prompts.map(prompt=>prompt.kind),['changed']);
+ assert.equal(previous.state().opens,0);
+});
 function memoryStore(){const values=new Map();return {values,async get(key){return values.get(key);},async list(key){return [...values.values()].filter(value=>value.project===key);},async put(value){values.set(value.token,{...value});}};}
 function fileHandle(name,content='original',id=projectId){
   let bytes=JSON.stringify({id,content}),writes=0,aborts=0,opens=0;
