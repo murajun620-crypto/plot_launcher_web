@@ -1,5 +1,5 @@
 import {clone,newDocument,uid} from './model.mjs?v=panel-content-v0735-1';
-import {remapGroupIds} from './groups.mjs?v=nested-groups-v0712-1';
+import {remapGroupIds,remapObjectIds} from './groups.mjs?v=group-panel-labels-v0752-1';
 
 // Book operations keep shared image/source assets intact and form one undo step.
 export function deleteFigures(figures,ids,activeId){
@@ -16,7 +16,7 @@ export function duplicateFigures(figures,ids){
  if(!sources.length)return {figures,ids:[]};
  if(figures.length+sources.length>100)throw Error('1プロジェクトのFigureは100枚までです');
  const copies=sources.map((f,index)=>{const copy=clone(f);copy.id=uid();copy.name=`${f.name} のコピー`;
-  copy.objects.forEach(o=>o.id=uid());remapGroupIds(copy.objects,uid);return copy;
+  remapObjectIds(copy.objects,uid);remapGroupIds(copy.objects,uid);return copy;
  });
  const at=figures.findLastIndex(f=>selected.has(f.id))+1;
  return {figures:[...figures.slice(0,at),...copies,...figures.slice(at)],ids:copies.map(f=>f.id)};

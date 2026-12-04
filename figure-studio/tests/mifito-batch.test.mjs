@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {planMiFiToSync} from '../mifito-batch.mjs';
+import {hasMiFiToLabelMarkup} from '../assets.mjs';
 
 const fingerprint=character=>character.repeat(64);
 const image=(imageId,character='a',name=`${imageId}.png`)=>({imageId,name,fingerprint:fingerprint(character)});
@@ -94,6 +95,19 @@ test('an acknowledged unchanged source snapshot cannot overwrite newer duplicate
  // project reference can also be retained instead of pointing at older data.
  assert.equal(result.matches[1].image,unchanged);
  assert.equal(result.linked[1].fingerprint,fingerprint('b'));
+});
+
+test('an acknowledged resend upgrades a legacy SVG only when its settings still match',async()=>{
+ const legacy=panel('legacy','image-a'),tagged=panel('tagged','image-a'),newer=panel('newer','image-a','b');
+ const preview=new Blob(['<svg xmlns="http://www.w3.org/2000/svg" data-mifito-panel-labels="1"><g data-mifito-panel-label="1"/></svg>'],{type:'image/svg+xml'});
+ const incoming={...image('image-a'),preview,unchanged:true};
+ const marked=await hasMiFiToLabelMarkup(preview);
+ assert.equal(marked,true);
+ assert.equal(await hasMiFiToLabelMarkup(new Blob(['<svg><g data-mifito-panel-labels="1"/></svg>'],{type:'image/svg+xml'})),false);
+ const options={refreshPreview:panel=>marked&&panel.assetId!==tagged.assetId};
+ const plan=planMiFiToSync([figure('one',legacy,tagged),figure('two',newer)],{projectId:'project-a',images:[incoming]},new Map(),options);
+ assert.deepEqual(plan.matches.map(match=>[match.panelId,match.changed]),[['legacy',true],['tagged',false],['newer',false]]);
+ assert.deepEqual(plan.summary,{updated:1,added:0,unchanged:0});
 });
 
 test('unchanged descriptors still add missing images and initialize a new receiver',()=>{

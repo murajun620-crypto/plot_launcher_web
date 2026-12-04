@@ -29,6 +29,18 @@ export function remapGroupIds(objects,createId){
  }
 }
 
+export function remapObjectIds(objects,createId){
+ const ids=new Map(objects.map(object=>[object.id,createId()]));
+ for(const object of objects){
+  object.id=ids.get(object.id);
+  if(object.panelLabelTargetId){
+   const target=ids.get(object.panelLabelTargetId);
+   if(target)object.panelLabelTargetId=target;
+   else delete object.panelLabelTargetId;
+  }
+ }
+}
+
 export function validateGroupHierarchy(objects){
  const parents=new Map(),valid=id=>typeof id==='string'&&id.length>0&&id.length<=200;
  for(const object of objects){

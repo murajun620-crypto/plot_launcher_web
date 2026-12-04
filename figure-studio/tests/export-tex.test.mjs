@@ -35,7 +35,7 @@ function harness(objects,texRenderer,{onFinishText=()=>{}}={}){
  const initialDoc={...newDocument(),name:'TeX Figure',objects},downloads=[],messages=[];let exported;
  class Serializer{serializeToString(node){exported=node;return serialize(node);}}
  const api=Function('initialDoc','texRenderer','el','toMM','XMLSerializer','renderTextPaint','download','toast','onFinishText','lineStrokeAttributes','serializeOfficeSVG',
-  `let doc=initialDoc,finished=0,editingId=null,scale=1;const ns='http://www.w3.org/2000/svg',measure={measureText:text=>({width:text.length*10})};
+  `let doc=initialDoc,finished=0,editingId=null,scale=1,showPanelLabels=true;const ns='http://www.w3.org/2000/svg',measure={measureText:text=>({width:text.length*10})};
    const uid=()=> 'export-tex',safeName=name=>name;
    function finishText(){finished++;onFinishText(doc);}`+
   section('function transform(','function drawContent(')+section('function drawContent(','function render(){')+

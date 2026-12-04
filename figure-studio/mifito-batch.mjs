@@ -6,7 +6,7 @@ const validFingerprint=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(val
  * `fingerprint` in linked/matched entries describes the existing Studio preview.
  * No document, panel, source reference, or descriptor is changed here.
  */
-export function planMiFiToSync(figures,batch,identityByAsset=new Map(),{anchorPanelId,app='mifito',addOnly=false,legacyProjectId=null,projectFileName=''}={}){
+export function planMiFiToSync(figures,batch,identityByAsset=new Map(),{anchorPanelId,app='mifito',addOnly=false,legacyProjectId=null,projectFileName='',refreshPreview=()=>false}={}){
  if(!nonempty(batch?.projectId)||!Array.isArray(batch.images))throw Error('MiFiToの同期情報が正しくありません。');
  const incoming=new Map();
  for(const image of batch.images){
@@ -37,7 +37,7 @@ export function planMiFiToSync(figures,batch,identityByAsset=new Map(),{anchorPa
   // An unchanged acknowledgement belongs to this source editor's own snapshot.
   // A different Studio preview may have been edited in another source window;
   // retain it unless this sender explicitly has a new edit to apply.
-  const image=incoming.get(imageId),changed=!!image&&image.unchanged!==true&&fingerprint!==image.fingerprint;
+  const image=incoming.get(imageId),changed=!!image&&(fingerprint===image.fingerprint?refreshPreview(panel,image):image.unchanged!==true);
   const entry={figureId:figure.id,panelId:panel.id,sourceAssetId:source.assetId,projectId,imageId,fingerprint,changed};
   linked.push({...entry,image:descriptor||{imageId,name:panel.name,fingerprint}});
   if(!image)continue;

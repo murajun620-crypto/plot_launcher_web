@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {makeObject,newDocument,validateDocument,clone,History} from '../model.mjs';
 import {applyPanelLabels} from '../panel-labels.mjs';
+import {duplicateFigures} from '../figure-commands.mjs';
 import {panelLabelDisplay,readPanelLabelContent,writePanelLabelContent} from '../panel-label-content.mjs';
 import {createPanelLabelEditor} from '../panel-label-editor.mjs';
 import {createPanelLabelDialog} from '../panel-label-dialog.mjs';
@@ -42,6 +43,44 @@ test('grouped panels have one label, and renumbering retains individually edited
  assert.deepEqual(labels.map(object=>object.text),['(d-1) Step 1','(d-2) Step 2']);
  assert.deepEqual(labels.map(object=>object.id),labelIds);
  assert.equal(validateDocument(JSON.parse(JSON.stringify(doc))).objects.at(-1).panelLabelContent.subtext,'Step 2');
+});
+
+test('group-aware numbering follows rows, branches only for multiple images and reuses the corresponding labels',()=>{
+ const first=image('first',10),left=image('group-left',85,{y:83,groupId:'pair'}),right=image('group-right',165,{groupId:'pair'});
+ const last=image('last',12,{y:155,groupId:'annotated'}),note=makeObject('text',{groupId:'annotated',x:0,y:5});
+ const legacy=makeObject('text',{panelLabel:true,text:'(b)',groupId:'pair'});
+ writePanelLabelContent(legacy,{text:'b',subtext:'Existing caption',parentheses:true});
+ const doc=scene(last,note,right,first,legacy,left),labels=()=>doc.objects.filter(object=>object.panelLabel);
+ const options={scope:'all',position:'inside'};
+ assert.equal(applyPanelLabels(doc,[],options,fit).count,4);
+ assert.deepEqual(labels().map(label=>[label.text,label.panelLabelTargetId,label.x]),[
+  ['(a)','first',10],['(b-1) Existing caption','group-left',85],['(b-2)','group-right',165],['(c)','last',12]
+ ]);
+ assert.equal(labels()[1].id,legacy.id);
+ const rightLabel=labels()[2];
+ writePanelLabelContent(rightLabel,{text:'b-2',subtext:'Right image',parentheses:true});
+ right.x=82;left.x=165;
+ applyPanelLabels(doc,[],options,fit);
+ assert.deepEqual(labels().map(label=>label.text),['(a)','(b-1) Right image','(b-2) Existing caption','(c)']);
+ assert.equal(labels()[1].id,rightLabel.id);
+ const copied=duplicateFigures([doc],[doc.id]).figures[1],copyBefore=copied.objects.filter(object=>object.panelLabel);
+ assert.ok(copyBefore.every(label=>copied.objects.some(object=>object.type==='image'&&object.id===label.panelLabelTargetId)));
+ applyPanelLabels(copied,[],options,fit);
+ assert.deepEqual(copied.objects.filter(object=>object.panelLabel).map(label=>label.id),copyBefore.map(label=>label.id));
+ assert.equal(validateDocument(copied).objects.length,9);
+ assert.equal(applyPanelLabels(doc,[],{...options,style:'none'}).count,4);
+ assert.equal(labels().length,0);
+});
+
+test('legacy labels keep their own supplementary text after grouping previously labeled images',()=>{
+ const doc=scene(image('right',150,{groupId:'pair',groupStack:['right-group']}),image('left',15,{groupId:'pair',groupStack:['left-group']}));
+ for(const side of ['right','left']){
+  const label=makeObject('text',{panelLabel:true,groupId:'pair',groupStack:[side+'-group']});
+  writePanelLabelContent(label,{text:'a',subtext:side,parentheses:true});doc.objects.push(label);
+ }
+ applyPanelLabels(doc,[],{scope:'all'},fit);
+ assert.deepEqual(doc.objects.filter(object=>object.panelLabel).map(label=>[label.text,label.groupStack]),[['(a-1) left',['left-group']],['(a-2) right',['right-group']]]);
+ validateDocument(doc);
 });
 
 test('multiline supplemental text is fitted above the image and invalid input is atomic',()=>{

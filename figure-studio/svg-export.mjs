@@ -1,4 +1,4 @@
-import {sanitizeSVG} from './assets.mjs?v=panel-content-v0735-1';
+import {sanitizeSVG,svgDataText} from './assets.mjs?v=group-panel-labels-v0752-1';
 
 const SVG='http://www.w3.org/2000/svg',XLINK='http://www.w3.org/1999/xlink';
 const href=node=>node.getAttribute('href')||node.getAttributeNS(XLINK,'href')||'';
@@ -9,13 +9,6 @@ function parseSVG(text){
  if(xml.querySelector('parsererror')||xml.documentElement.localName!=='svg'||xml.documentElement.namespaceURI!==SVG)throw Error('SVG画像の書き出しに失敗しました。');
  return xml.documentElement;
 }
-function svgDataText(url){
- const match=/^data:image\/svg\+xml(?:;charset=[^;,]+)?(;base64)?,([\s\S]*)$/i.exec(url);
- if(!match)return null;
- if(!match[1])return decodeURIComponent(match[2]);
- return new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(match[2]),c=>c.charCodeAt(0)));
-}
-
 // Resolve each embedded document's CSS in isolation, before combining its IDs
 // and contents with other plots. Office need not interpret its style sheet.
 function inlineStyleSheets(root){

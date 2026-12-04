@@ -1,19 +1,19 @@
 import {sourceSaveMessage} from './source-project-save.mjs?v=source-save-v0736-1';
 import {fitTextBox,naturalTextLines} from './text-fit.mjs?v=nested-groups-v0712-1';
-import {regroupObjects,ungroupObjects,remapGroupIds} from './groups.mjs?v=nested-groups-v0712-1';
-import {PT_PER_MM,mm,toMM,uid,clone,newDocument,makeObject,bounds,objectBounds,expandSelection,align,distribute,reorder,autoLayout,History,validateDocument,rotateOrFlip} from './model.mjs?v=source-save-v0736-1';
+import {regroupObjects,ungroupObjects,remapGroupIds,remapObjectIds} from './groups.mjs?v=group-panel-labels-v0752-1';
+import {PT_PER_MM,mm,toMM,uid,clone,newDocument,makeObject,bounds,objectBounds,expandSelection,align,distribute,reorder,autoLayout,History,validateDocument,rotateOrFlip} from './model.mjs?v=group-panel-labels-v0752-1';
 import {isPathObject,pathData,objectFromPoints} from './paths.mjs?v=ribbon-v060-1';
 import {createPathDrawing} from './path-drawing.mjs?v=ribbon-v060-1';
-import {imageAsset,imagePhysicalSize,imageMiFiToBodySize,blobToDataURL,dataURLToBlob,download,sanitizeSVG} from './assets.mjs?v=source-save-v0736-1';
-import {serializeOfficeSVG} from './svg-export.mjs?v=source-save-v0736-1';
+import {imageAsset,imagePhysicalSize,imageMiFiToBodySize,blobToDataURL,dataURLToBlob,download,sanitizeSVG,hasMiFiToLabelMarkup,svgWithoutMiFiToLabels} from './assets.mjs?v=group-panel-labels-v0752-1';
+import {serializeOfficeSVG} from './svg-export.mjs?v=group-panel-labels-v0752-1';
 import {preparePNG} from './png-export.mjs?v=source-save-v0736-1';
 import {importedImageSize,replacedImageSize,replacedMiFiToImageSize,miFiToSizeCorrection,imageInsertionPoint} from './image-placement.mjs?v=source-save-v0736-1';
 import {rasterResolution} from './image-resolution.mjs?v=image-quality-v066-1';
-import {encodeProjectFile,readProjectFile} from './project-format.mjs?v=workspace-source-status-v0751-1';
+import {encodeProjectFile,readProjectFile} from './project-format.mjs?v=group-panel-labels-v0752-1';
 import {saveDraft,loadDraft,saveProjectFileTarget,loadProjectFileTarget} from './storage.mjs?v=0.3.6-1';
-import {createProjectWorkFolders,isProjectFolder} from './work-folder.mjs?v=workspace-source-status-v0751-1';
-import {createSourcePrefetch} from './source-prefetch.mjs?v=workspace-source-status-v0751-1';
-import {findProjectsInWorkFolder} from '../source-folder.mjs?v=workspace-source-status-v0751-1';
+import {createProjectWorkFolders,isProjectFolder} from './work-folder.mjs?v=group-panel-labels-v0752-1';
+import {createSourcePrefetch} from './source-prefetch.mjs?v=group-panel-labels-v0752-1';
+import {findProjectsInWorkFolder} from '../source-folder.mjs?v=group-panel-labels-v0752-1';
 import {stageStudioUpdate,restoreStudioUpdate,isLegacyStudioUpdate,finishLegacyStudioUpdate} from './startup-session.mjs?v=source-save-v0736-1';
 import {createDemo} from './demo.mjs?v=source-save-v0736-1';
 import {createShortcutHandler,shortcutLabel} from './shortcuts.mjs?v=nested-groups-v0712-1';
@@ -25,9 +25,9 @@ import {imageArrayUnits,arrangeImageArray} from './image-array.mjs?v=source-save
 import {createImageArrayDialog} from './image-array-dialog.mjs?v=source-save-v0736-1';
 import {writePanelLabelContent} from './panel-label-content.mjs?v=source-save-v0736-1';
 import {createPanelLabelEditor} from './panel-label-editor.mjs?v=panel-label-tex-v0737-1';
-import {applyPanelLabels} from './panel-labels.mjs?v=panel-label-tex-v0737-1';
+import {applyPanelLabels} from './panel-labels.mjs?v=group-panel-labels-v0752-1';
 import {plotPanelBounds} from './plot-frame.mjs?v=source-save-v0736-1';
-import {createPanelLabelDialog} from './panel-label-dialog.mjs?v=tex-spacing-v0738-1';
+import {createPanelLabelDialog} from './panel-label-dialog.mjs?v=group-panel-labels-v0752-1';
 import {createColorPickers} from './colors.mjs?v=unified-palette-1';
 import {renderTextPaint} from './text-paint.mjs?v=tex-v061-1';
 import {createTexRenderer} from './tex.mjs?v=panel-label-tex-v0737-1';
@@ -38,9 +38,9 @@ import {setupTransferReceiver,getFigureWorkspace} from './integration/direct-tra
 import {readMifitoIdentity} from './integration/mifito-sync.mjs?v=0.3.5-1';
 import {createProjectFileLinks} from '../project-file-links.mjs?v=350ab99f2d1c';
 import {readPlotIdentity,openedPlotIdentity,resolvePlotImage,currentPlotImageId} from './integration/plot-sync.mjs?v=source-save-v0736-1';
-import {planMiFiToSync} from './mifito-batch.mjs?v=source-save-v0736-1';
+import {planMiFiToSync} from './mifito-batch.mjs?v=group-panel-labels-v0752-1';
 import {setupUpdateCheck} from './update-check.mjs?v=source-save-v0736-1';
-import {installWorkspaceUpdater} from './workspace-update.mjs?v=workspace-source-status-v0751-1';
+import {installWorkspaceUpdater} from './workspace-update.mjs?v=group-panel-labels-v0752-1';
 import {marqueeSelection,resolveObjectSelection,clickObjectSelection,selectionDescription} from './selection.mjs?v=source-save-v0736-1';
 import {renderGroupLayers} from './group-layers.mjs?v=source-save-v0736-1';
 import {drawSelectionFrames} from './selection-overlay.mjs?v=source-save-v0736-1';
@@ -55,13 +55,13 @@ import {fontSizeForAction} from './text-format.mjs?v=annotation-input-v071-1';
 import {selectionPNG,writeSelectionImage,studioPasteObjects,matchesSelectionPNG} from './image-clipboard.mjs?v=source-save-v0736-1';
 import {reorderFigures} from './figure-order.mjs';
 import {renumberFigureNames} from './figure-names.mjs?v=0.3.3-1';
-import {deleteFigures,duplicateFigures} from './figure-commands.mjs?v=source-save-v0736-1';
+import {deleteFigures,duplicateFigures} from './figure-commands.mjs?v=group-panel-labels-v0752-1';
 import {ProjectFileSession,projectFilePickerOptions} from './project-file.mjs?v=project-switch-v051-1';
-import {installWorkspacePersistence} from './workspace-session.mjs?v=workspace-source-status-v0751-1';
+import {installWorkspacePersistence} from './workspace-session.mjs?v=group-panel-labels-v0752-1';
 import {decodeWorkspaceState} from './workspace-state.mjs?v=project-switch-v051-1';
-import {validateWorkspaceBinding} from './integration/bridge-host.mjs?v=workspace-source-status-v0751-1';
+import {validateWorkspaceBinding} from './integration/bridge-host.mjs?v=group-panel-labels-v0752-1';
 
-const STUDIO_RELEASE={version:'0.7.51',build:'workspace-source-status-v0751-1'};
+const STUDIO_RELEASE={version:'0.7.52',build:'group-panel-labels-v0752-1'};
 installBrowserZoomGuard();
 window.FigureAppRelease?.assertRunning(STUDIO_RELEASE);
 if(window.FigureAppRelease&&!await window.FigureAppRelease.startup())throw Error('最新版へ切り替えています。');
@@ -81,6 +81,11 @@ const el=(tag,attrs={},text)=>{
 };
 let doc=newDocument(),assets=new Map(),selection=[],tool='select',scale=1.5,history=new History(),gesture=null,textBefore=null,editingId=null,dirty=false,saveTimer,revision=0,clipboard=null,formatClipboard=null,frame=0,spaceDown=false,manualSavedRevision=-1,bridge=null;
 let groupScope=null;
+const panelLabelVisibilityKey='figure-studio-show-panel-labels';
+let showPanelLabels=true,hiddenLabelPreviews=new WeakMap();
+try{showPanelLabels=localStorage.getItem(panelLabelVisibilityKey)!=='off';}catch{}
+const panelLabelToggle=$('#togglePanelLabels');
+panelLabelToggle.setAttribute('aria-pressed',String(showPanelLabels));
 let figures=[doc],bookId=uid(),initialDemo=false,transferQueue=Promise.resolve(),updateReloading=false;
 let projectSaving=false,projectOpening=false,projectVersionChecking=false,startupRestoring=false;
 let preservedWorkspace=null,textCaret=null,lastPendingPropertyInput=null;
@@ -118,7 +123,8 @@ function createPanelMathPreview(dialog){
   preview.show(object,{source:'panel-label',composition});return true;
  },hide:preview.hide};
 }
-const panelLabelDialog=createPanelLabelDialog({root:$('#panelLabelDialog'),mathPreview:createPanelMathPreview($('#panelLabelDialog')),getDocument:()=>doc,getSelection:()=>selection,onApply:(ids,options)=>{let result;change(()=>{result=applyPanelLabels(doc,ids,options,fitText,(text,object)=>{measure.font=font(object);return measure.measureText(text);},object=>plotPanelBounds(object,assets.get(object.assetId)));});setSelection(result.ids,{focus:false});toast(`${result.count}パネルにラベルを付けました · Ctrl+Zで戻せます`);},onClose:()=>svg.focus({preventScroll:true})});
+const panelLabelFrame=object=>plotPanelBounds(object,assets.get(object.assetId));
+const panelLabelDialog=createPanelLabelDialog({root:$('#panelLabelDialog'),mathPreview:createPanelMathPreview($('#panelLabelDialog')),getDocument:()=>doc,getSelection:()=>selection,getFrame:panelLabelFrame,onApply:(ids,options)=>{let result;change(()=>{result=applyPanelLabels(doc,ids,options,fitText,(text,object)=>{measure.font=font(object);return measure.measureText(text);},panelLabelFrame);});setSelection(result.ids,{focus:false});toast(`パネルラベルを${result.count}個${options.style==='none'?'取り除き':'付け'}ました · Ctrl+Zで戻せます`);},onClose:()=>svg.focus({preventScroll:true})});
 const panelLabelEditor=createPanelLabelEditor({root:$('#panelLabelEditor'),mathPreview:createPanelMathPreview($('#panelLabelEditor')),getDocument:()=>doc,onApply:(id,options)=>{
  change(()=>{const object=doc.objects.find(object=>object.id===id);
   writePanelLabelContent(object,options.content);object.textMode=options.textMode;object.fontSize=options.fontSize;fitPanelLabelText(object);
@@ -128,7 +134,7 @@ const presentationTexRenderer=createTexRenderer({measure:(text,object)=>{measure
 let presentationScroll=null;
 const presentation=createPresentation({
  root:$('#studioPresentation'),editorRoot:$('.app-shell'),
- getSlides:()=>figures.map(figure=>({id:figure.id,name:figure.name,width:figure.width,height:figure.height,version:`${bookId}:${revision}`})),getCurrentId:()=>doc.id,
+ getSlides:()=>figures.map(figure=>({id:figure.id,name:figure.name,width:figure.width,height:figure.height,version:`${bookId}:${revision}:${showPanelLabels}`})),getCurrentId:()=>doc.id,
  beforeStart:()=>{
   if(projectSaving||projectOpening||startupRestoring||updateReloading||getFigureWorkspace(window)?.persistenceBusy){toast('保存・読み込みが完了してから開始してください');return false;}
   if(gesture){toast('ドラッグ操作を終えてから開始してください');return false;}
@@ -140,7 +146,7 @@ const presentation=createPresentation({
   const figure=figures.find(figure=>figure.id===slide.id);if(!figure)throw Error('Figureが見つかりません');
   const captured=clone(figure.objects),sourceAssets=new Map(assets);
   await presentationTexRenderer.prepare(captured);
-  const urls=new Set(captured.filter(object=>object.type==='image').map(object=>sourceAssets.get(object.assetId)?.dataUrl).filter(Boolean));
+  const urls=new Set(captured.filter(object=>object.type==='image').map(object=>sourceAssets.get(object.assetId)).filter(Boolean).map(asset=>labelHiddenImageURL(asset)??asset.dataUrl));
   await Promise.all([...urls].map(async url=>{const image=new Image();image.src=url;await image.decode();}));
   const out=el('svg',{xmlns:ns,viewBox:`0 0 ${slide.width} ${slide.height}`,width:slide.width,height:slide.height});
   for(const object of captured){const group=el('g');drawContent(object,group,true,sourceAssets,presentationTexRenderer);group.removeAttribute('data-id');group.removeAttribute('style');out.append(group);}return out;
@@ -174,7 +180,19 @@ function selectWholeGroup(){if(!groupScope)return;const ids=doc.objects.filter(o
 function record(before){syncFigure();if(before.figures.length!==figures.length||before.figures.some((f,i)=>f.id!==figures[i]?.id))renumberFigureNames(figures);if(history.push(before,snapshot())){dirty=true;revision++;scheduleSave();render();}else{renderOverlay();renderInspector();updateToolbar();}}
 function change(fn){finishText();const before=snapshot();fn();record(before);}
 function scheduleSave(){clearTimeout(saveTimer);$('#saveStatus').textContent='保存待ち';saveTimer=setTimeout(async()=>{const rev=revision;try{await saveDraft(snapshot(),assets);$('#saveStatus').textContent=rev===revision?'ブラウザに保存済み':'保存待ち';}catch(e){$('#saveStatus').textContent='自動保存できません';toast('自動保存できません。Ctrl+Sでプロジェクトを保存してください。');}},650);}
-function refreshImagePreviews(){for(const o of doc.objects)if(o.type==='image'){const a=assets.get(o.assetId);if(a)nodes.get(o.id)?.querySelector('image')?.setAttribute('href',previewQuality.getURL(a,{width:Math.abs(o.w*scale),height:Math.abs(o.h*scale),pixelRatio:globalThis.devicePixelRatio||1}));}}
+function labelHiddenImageURL(asset){
+ if(!asset.mifitoPanelLabels||showPanelLabels)return null;
+ if(!hiddenLabelPreviews.has(asset))hiddenLabelPreviews.set(asset,svgWithoutMiFiToLabels(asset.dataUrl));
+ return hiddenLabelPreviews.get(asset);
+}
+function togglePanelLabels(){
+ showPanelLabels=!showPanelLabels;
+ panelLabelToggle.setAttribute('aria-pressed',String(showPanelLabels));
+ try{localStorage.setItem(panelLabelVisibilityKey,showPanelLabels?'on':'off');}catch{}
+ if(showPanelLabels)hiddenLabelPreviews=new WeakMap();
+ figureSidebar.invalidate(figures.map(figure=>figure.id));render();
+}
+function refreshImagePreviews(){for(const o of doc.objects)if(o.type==='image'){const a=assets.get(o.assetId);if(a)nodes.get(o.id)?.querySelector('image')?.setAttribute('href',labelHiddenImageURL(a)??previewQuality.getURL(a,{width:Math.abs(o.w*scale),height:Math.abs(o.h*scale),pixelRatio:globalThis.devicePixelRatio||1}));}}
 function setScale(s){scale=Math.max(.25,Math.min(5,s));$('#zoom').value=Math.round(scale*100);$('#zoomLabel').textContent=`${Math.round(scale*100)}%`;paper.style.width=`${doc.width*scale}px`;paper.style.height=`${doc.height*scale}px`;svg.style.width=`${doc.width*scale}px`;svg.style.height=`${doc.height*scale}px`;refreshImagePreviews();renderOverlay();positionEditor();}
 function fit(){resetSelectionZoom(viewport);viewport.scrollLeft=viewport.scrollTop=0;const w=viewport.clientWidth-100,h=viewport.clientHeight-85;setScale(Math.min(w/doc.width,h/doc.height));}
 function svgPoint(e){const r=svg.getBoundingClientRect();return{x:(e.clientX-r.left)/scale,y:(e.clientY-r.top)/scale};}
@@ -183,7 +201,8 @@ function font(o){return `${o.italic?'italic ':''}${o.bold?'bold ':''}${o.fontSiz
 function fitText(o){if(o?.type!=='text'||o.locked)return false;o.textAutoSize=true;const layout=texRenderer.hasMath(o)?texRenderer.getLayout(o):null;if(texRenderer.hasMath(o)&&!layout)return false;return fitTextBox(o,{layout,measure:(text,object)=>{measure.font=font(object);return measure.measureText(text);}});}
 function fitPanelLabelText(object,figure=doc){
  const oldHeight=object.h;
- const panels=object.groupId?figure.objects.filter(other=>other.type==='image'&&other.groupId===object.groupId):[];
+ const target=object.panelLabelTargetId&&figure.objects.find(other=>other.type==='image'&&other.id===object.panelLabelTargetId);
+ const panels=target?[target]:object.groupId?figure.objects.filter(other=>other.type==='image'&&other.groupId===object.groupId):[];
  const outside=!object.rotation&&panels.length&&object.y<Math.min(...panels.map(image=>(plotPanelBounds(image,assets.get(image.assetId))||objectBounds(image)).y));
  const changed=fitText(object);
  if(outside&&changed)object.y+=oldHeight-object.h;
@@ -193,7 +212,8 @@ function textLines(o){if(o.textAutoSize)return naturalTextLines(o.text);measure.
 function drawContent(o,g,full=false,sourceAssets,textRenderer=texRenderer){
  const mathText=o.type==='text'&&textRenderer.hasMath(o);
  g.replaceChildren();g.style.visibility=!full&&editingId===o.id&&(editingTexSession||mathText||!(o.type==='text'&&o.stroke&&o.stroke!=='none'&&o.strokeWidth>0&&(o.strokeTransparency??0)<100))?'hidden':'';g.setAttribute('transform',transform(o));g.setAttribute('opacity',o.opacity??1);g.setAttribute('fill-opacity',1-(o.fillTransparency??0)/100);g.setAttribute('stroke-opacity',1-(o.strokeTransparency??0)/100);g.setAttribute('data-id',o.id);g.style.cursor=o.locked?'default':'move';
- if(o.type==='image'){const a=(sourceAssets||assets).get(o.assetId);if(a){g.append(el('image',{width:o.w,height:o.h,href:full===true?a.dataUrl:full==='thumbnail'?(a.previewUrl||a.dataUrl):previewQuality.getURL(a,{width:Math.abs(o.w*scale),height:Math.abs(o.h*scale),pixelRatio:globalThis.devicePixelRatio||1}),preserveAspectRatio:'none'}));}else{g.append(el('rect',{width:o.w,height:o.h,fill:'#f4ddd9',stroke:'#c27466'}));g.append(el('text',{x:5,y:18,'font-size':10},'画像が見つかりません'));}}
+ if(o.panelLabel&&!showPanelLabels)return;
+ if(o.type==='image'){const a=(sourceAssets||assets).get(o.assetId);if(a){g.append(el('image',{width:o.w,height:o.h,href:(a.mifitoPanelLabels?labelHiddenImageURL(a):null)??(full===true?a.dataUrl:full==='thumbnail'?(a.previewUrl||a.dataUrl):previewQuality.getURL(a,{width:Math.abs(o.w*scale),height:Math.abs(o.h*scale),pixelRatio:globalThis.devicePixelRatio||1})),preserveAspectRatio:'none'}));}else{g.append(el('rect',{width:o.w,height:o.h,fill:'#f4ddd9',stroke:'#c27466'}));g.append(el('text',{x:5,y:18,'font-size':10},'画像が見つかりません'));}}
  else if(o.type==='text'){
  const layout=mathText&&(full||editingId!==o.id)?textRenderer.getLayout(o):null;g.append(...renderTextPaint(o,{el,lines:layout?undefined:textLines(o),layout,uniqueId:uid()}));
  if(!full)g.prepend(el('rect',{width:Math.max(o.w,5),height:Math.max(o.h,o.fontSize*1.2,layout?.height??0),fill:'transparent','data-hit':'true'}));
@@ -416,7 +436,7 @@ svg.addEventListener('dblclick',e=>{if(pathDrawing.doubleClick(e,svgPoint(e)))re
 viewport.addEventListener('wheel',createSelectionWheelZoom({viewport,paper,getSelection:selected,getScale:()=>scale,setScale,afterCenter:positionEditor}),{passive:false});
 window.addEventListener('keydown',e=>{if(!e.defaultPrevented&&e.code==='Space'&&!editingId&&(e.target===svg||e.target===viewport||e.target===document.body)){spaceDown=true;e.preventDefault();}});window.addEventListener('keyup',e=>{if(e.code==='Space')spaceDown=false;});window.addEventListener('blur',()=>{spaceDown=false;shortcut.reset();if(gesture)endGesture(null,true);});
 
-function duplicate(){const old=selected();if(!old.length)return;change(()=>{const added=old.map(o=>{const n=clone(o);n.id=uid();n.x+=mm(3);n.y+=mm(3);n.locked=false;return n;});if(!groupScope)remapGroupIds(added,uid);doc.objects.push(...added);selection=added.map(o=>o.id);});}
+function duplicate(){const old=selected();if(!old.length)return;change(()=>{const added=old.map(o=>{const n=clone(o);n.x+=mm(3);n.y+=mm(3);n.locked=false;return n;});remapObjectIds(added,uid);if(!groupScope)remapGroupIds(added,uid);doc.objects.push(...added);selection=added.map(o=>o.id);});}
 function applyTextStyle(property,value){if(editingId){const o=doc.objects.find(o=>o.id===editingId);o[property]=typeof value==='function'?value(o[property],o):value;if(property==='text')editor.value=o.text;positionEditor();renderInspector();return;}change(()=>editable().filter(o=>o.type==='text').forEach(o=>{o[property]=typeof value==='function'?value(o[property],o):value;if(o.textAutoSize||['text','textMode','fontSize','fontFamily','bold','italic','underline'].includes(property))fitText(o);}));}
 function changeFont(action){applyTextStyle('fontSize',v=>fontSizeForAction(v,action));}
 function addLabels(){finishText();panelLabelDialog.show();}
@@ -457,6 +477,7 @@ function execute(action,payload={}){
  if(action==='no-fill')return change(()=>editable().filter(o=>['rect','ellipse'].includes(o.type)||['curve','freeform'].includes(o.type)&&o.closed).forEach(o=>o.fill='none'));
  if(action==='toggle-arrow-start'||action==='toggle-arrow-end')return change(()=>editable().filter(o=>['line','arrow'].includes(o.type)).forEach(o=>{const end=action==='toggle-arrow-start'?'start':'end';setArrowProperty(o,end==='start'?'arrowStartStyle':'arrowEndStyle',arrowEndpoint(o,end).style==='none'?'triangle':'none');}));
  if(action==='labels')return addLabels();
+ if(action==='toggle-panel-labels')return togglePanelLabels();
  if(action==='toggle-selection-pane'){const open=ribbon.toggleSelectionPane();if(!open&&livePreview.source==='ribbon')livePreview.hide();return;}
  if(action==='show-text-pane'){ribbon.toggleSelectionPane(true);const details=$('#propText').closest('details');details.open=true;requestAnimationFrame(()=>{if($('#ribbonSelectionPane').hidden)return;$('#ribbonSelectionPane .inspector-scroll').scrollTop=0;if(!$('#propText').disabled)$('#propText').focus({preventScroll:true});});return;}
  if(action==='zoom-actual'){setScale(1);return;}
@@ -602,7 +623,7 @@ document.addEventListener('paste',async e=>{
   if(doc.id!==figure||bookId!==book){toast('Figureが切り替わりました。もう一度貼り付けてください。');return;}
   if(!copied?.length){await importImages(files);return;}
  }
- if(copied?.length){e.preventDefault();const temp={...doc,objects:copied};try{validateDocument(temp);}catch{return;}change(()=>{const added=copied.map(o=>{const n=clone(o);n.id=uid();n.x+=mm(3);n.y+=mm(3);return n;});remapGroupIds(added,uid);doc.objects.push(...added);selection=added.map(o=>o.id);});return;}
+ if(copied?.length){e.preventDefault();const temp={...doc,objects:copied};try{validateDocument(temp);}catch{return;}change(()=>{const added=copied.map(o=>{const n=clone(o);n.x+=mm(3);n.y+=mm(3);return n;});remapObjectIds(added,uid);remapGroupIds(added,uid);doc.objects.push(...added);selection=added.map(o=>o.id);});return;}
  if(text&&text.length<100000){e.preventDefault();change(()=>{const o=makeObject('text',{text});fitText(o);doc.objects.push(o);selection=[o.id];});}
 });
 
@@ -999,13 +1020,17 @@ async function syncMiFiToFigures(result,{app='mifito',guard,anchorPanelId,target
  check();syncFigure();const identityByAsset=new Map();
  const legacyIds=new Set(figures.flatMap(f=>f.objects.filter(o=>o.source?.app===app&&(!o.source.projectId||!o.source.imageId||app==='plot'&&/^plot-sheet-\d{6}$/.test(o.source.imageId))).map(o=>o.source.assetId)));
  for(const id of legacyIds){try{identityByAsset.set(id,await sourceIdentity(assets.get(id),app));}catch{/* Unrelated old attachments remain untouched. */}}
- check();let plan=planMiFiToSync(figures,incoming,identityByAsset,{anchorPanelId,app,addOnly:result.intent==='add',legacyProjectId:identity.legacyProjectId,projectFileName:identity.projectFileName});
+ const markedPreviews=new Set();
+ if(app==='mifito')for(const image of incoming.images)if(await hasMiFiToLabelMarkup(image.preview))markedPreviews.add(image.imageId);
+ const planSync=()=>planMiFiToSync(figures,incoming,identityByAsset,{anchorPanelId,app,addOnly:result.intent==='add',legacyProjectId:identity.legacyProjectId,projectFileName:identity.projectFileName,
+  refreshPreview:(panel,image)=>markedPreviews.has(image.imageId)&&!assets.get(panel.assetId)?.mifitoPanelLabels});
+ check();syncFigure();let plan=planSync();
  const prepared=new Map(),needed=new Set([...plan.matches.filter(m=>m.changed).map(m=>m.imageId),...plan.additions.map(m=>m.imageId)]);
  for(const image of incoming.images)if(needed.has(image.imageId))prepared.set(image.imageId,await imageAsset(image.preview,image.name));
  check();if(gesture)endGesture(null,true);finishText();syncFigure();
  // Re-plan after decoding so deleted/relinked images are never overwritten and
  // changes made to placement during decoding are kept.
- plan=planMiFiToSync(figures,incoming,identityByAsset,{anchorPanelId,app,addOnly:result.intent==='add',legacyProjectId:identity.legacyProjectId,projectFileName:identity.projectFileName});
+ plan=planSync();
  for(const id of [...plan.matches.filter(m=>m.changed).map(m=>m.imageId),...plan.additions.map(m=>m.imageId)])if(!prepared.has(id))throw Error('反映中に画像の対応が変わりました。もう一度反映してください。');
  const previousSizes=new Map(),sizeCorrections=new Map();
  for(const match of plan.matches.filter(m=>m.changed||app==='mifito'&&m.image.fingerprint===m.fingerprint)){
@@ -1030,7 +1055,7 @@ async function syncMiFiToFigures(result,{app='mifito',guard,anchorPanelId,target
  check();syncFigure();
  // Source associations must still be the ones used to prepare this atomic edit.
  for(const link of plan.linked){const panel=figures.find(f=>f.id===link.figureId)?.objects.find(o=>o.id===link.panelId);if(panel?.source?.assetId!==link.sourceAssetId)throw Error('反映中に元プロジェクトの関連付けが変わりました。もう一度反映してください。');}
- plan=planMiFiToSync(figures,incoming,identityByAsset,{anchorPanelId,app,addOnly:result.intent==='add',legacyProjectId:identity.legacyProjectId,projectFileName:identity.projectFileName});
+ plan=planSync();
  for(const id of [...plan.matches.filter(m=>m.changed).map(m=>m.imageId),...plan.additions.map(m=>m.imageId)])if(!prepared.has(id))throw Error('反映中に画像の対応が変わりました。もう一度反映してください。');
  const incomingById=new Map(incoming.images.map(image=>[image.imageId,image]));
  const linked=new Map(plan.linked.filter(link=>{const image=incomingById.get(link.imageId);return definitions.has(link.imageId)&&!(image?.unchanged===true&&image.fingerprint!==link.fingerprint);}).map(link=>[link.panelId,link]));
