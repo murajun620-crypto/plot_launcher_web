@@ -69,7 +69,7 @@ import {installWorkspacePersistence} from './workspace-session.mjs?v=source-rout
 import {decodeWorkspaceState} from './workspace-state.mjs?v=project-switch-v051-1';
 import {validateWorkspaceBinding} from './integration/bridge-host.mjs?v=source-route-v0753-1';
 
-const STUDIO_RELEASE={version:'0.7.57',build:'label-row-v0757-1'};
+const STUDIO_RELEASE={version:'0.7.58',build:'compact-labels-v0758-1'};
 installBrowserZoomGuard();
 window.FigureAppRelease?.assertRunning(STUDIO_RELEASE);
 if(window.FigureAppRelease&&!await window.FigureAppRelease.startup())throw Error('最新版へ切り替えています。');

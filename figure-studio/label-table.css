@@ -1,13 +1,13 @@
-/* Label editing in the image settings table and Studio. */
-.label-table-column-heading{min-width:220px;white-space:nowrap}
+/* Label editing beneath the Studio canvas. */
+.label-table-column-heading{white-space:nowrap}
 .label-table-column-heading>span{margin-right:6px}
 .label-table-button{width:auto;min-height:23px;padding:2px 6px;border:1px solid var(--border,#ccd8d7);border-radius:4px;background:#f4f8f7;color:#175c55;font:inherit;white-space:nowrap;cursor:pointer}
 .label-table-button:hover:not(:disabled){background:#e2f1ee}
 .label-table-button:disabled{cursor:default;opacity:.45}
-.label-table-image{display:flex;align-items:center;min-width:0;gap:5px;white-space:nowrap}
+.label-table-image{display:flex;align-items:center;min-width:0;max-width:140px;gap:5px;white-space:nowrap}
 .label-table-image-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .label-table-image .label-table-button{flex:none}
-.label-table-cell{display:grid;grid-template-columns:auto minmax(86px,1.2fr) minmax(66px,1fr) auto;align-items:center;gap:4px;min-width:220px}
+.label-table-cell{display:grid;grid-template-columns:auto 56px 46px auto;align-items:center;gap:3px;width:max-content}
 .label-table-cell input[type="checkbox"]{width:auto;min-width:0;margin:0}
 .label-table-cell textarea{box-sizing:border-box;width:100%;min-width:0;height:24px;min-height:0;margin:0;padding:3px 5px;overflow:hidden;resize:none;white-space:pre;font:inherit;line-height:16px}
 .label-table-dialog{width:min(520px,calc(100vw - 24px));max-height:calc(100vh - 36px);padding:18px;overflow:auto}
@@ -28,8 +28,8 @@
 .studio-label-heading output{font-size:10px;color:var(--muted)}
 .studio-label-heading>button{margin-left:auto}
 .studio-label-scroll{overflow:auto;max-height:min(156px,22vh);border-top:1px solid #d9e4e2;overscroll-behavior:contain}
-.studio-label-scroll table{width:100%;border-collapse:separate;border-spacing:0;font-size:11px}
-.studio-label-scroll th,.studio-label-scroll td{padding:4px 7px;text-align:left;vertical-align:middle;border-right:1px solid #e6eceb;border-bottom:1px solid #e6eceb}
+.studio-label-scroll table{width:max-content;border-collapse:separate;border-spacing:0;font-size:11px}
+.studio-label-scroll th,.studio-label-scroll td{padding:4px 5px;text-align:left;vertical-align:middle;border-right:1px solid #e6eceb;border-bottom:1px solid #e6eceb}
 .studio-label-scroll thead th{position:sticky;top:0;z-index:1;background:#f4f8f7}
-.studio-label-scroll tbody th{min-width:115px;max-width:210px;overflow-wrap:anywhere;font-weight:500}
+.studio-label-scroll tbody th{font-weight:500}
 @media print{.studio-label-table{display:none!important}}
