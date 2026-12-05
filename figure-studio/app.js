@@ -5,8 +5,8 @@ import {identifyNativeFontProject,linkedFontProjects,pendingFontProjects,fontPro
 import {chooseProjectFileAction} from '../project-file-dialog.mjs?v=763af978d615';
 import {fitTextBox,naturalTextLines} from './text-fit.mjs?v=nested-groups-v0712-1';
 import {regroupObjects,ungroupObjects,remapGroupIds,remapObjectIds} from './groups.mjs?v=source-route-v0753-1';
-import {PT_PER_MM,mm,toMM,uid,clone,newDocument,makeObject,bounds,objectBounds,expandSelection,align,distribute,reorder,autoLayout,History,validateDocument,rotateOrFlip} from './model.mjs?v=source-route-v0753-1';
-import {canvasFrame,canvasViewBox,DEFAULT_CANVAS_MARGIN} from './canvas-sizing.mjs?v=source-route-v0753-1';
+import {PT_PER_MM,mm,toMM,uid,clone,newDocument,makeObject,bounds,objectBounds,expandSelection,align,distribute,reorder,autoLayout,History,validateDocument,rotateOrFlip} from './model.mjs?v=label-tables-1';
+import {canvasFrame,canvasViewBox,DEFAULT_CANVAS_MARGIN} from './canvas-sizing.mjs?v=label-tables-1';
 import {isPathObject,pathData,objectFromPoints} from './paths.mjs?v=ribbon-v060-1';
 import {createPathDrawing} from './path-drawing.mjs?v=ribbon-v060-1';
 import {imageAsset,imagePhysicalSize,imageMiFiToBodySize,blobToDataURL,dataURLToBlob,download,sanitizeSVG,hasMiFiToLabelMarkup,svgWithoutMiFiToLabels} from './assets.mjs?v=studio-font-assets-1';
@@ -29,11 +29,13 @@ import {createPresentation} from './presentation.mjs?v=source-save-v0736-1';
 import {installBrowserZoomGuard} from './browser-zoom.mjs?v=source-save-v0736-1';
 import {imageArrayUnits,arrangeImageArray} from './image-array.mjs?v=source-save-v0736-1';
 import {createImageArrayDialog} from './image-array-dialog.mjs?v=source-save-v0736-1';
-import {writePanelLabelContent} from './panel-label-content.mjs?v=source-save-v0736-1';
+import {readPanelLabelContent,writePanelLabelContent} from './panel-label-content.mjs?v=source-save-v0736-1';
 import {createPanelLabelEditor} from './panel-label-editor.mjs?v=panel-label-tex-v0737-1';
-import {applyPanelLabels} from './panel-labels.mjs?v=source-route-v0753-1';
+import {applyPanelLabels,panelLabelText,placePanelLabel} from './panel-labels.mjs?v=label-tables-1';
+import {createLabelTableEditor,labelPositionChoices} from './label-table-ui.mjs?v=label-tables-1';
+import {createStudioLabelTable,studioLabelEditorFields,studioPanelLabelRows} from './studio-label-table.mjs?v=label-tables-1';
 import {plotPanelBounds} from './plot-frame.mjs?v=source-save-v0736-1';
-import {createPanelLabelDialog} from './panel-label-dialog.mjs?v=source-route-v0753-1';
+import {createPanelLabelDialog} from './panel-label-dialog.mjs?v=label-tables-1';
 import {createColorPickers,createColorPanel,normalizePaletteColor} from './colors.mjs?v=unified-palette-1';
 import {renderTextPaint} from './text-paint.mjs?v=tex-v061-1';
 import {createTexRenderer} from './tex.mjs?v=panel-label-tex-v0737-1';
@@ -67,7 +69,7 @@ import {installWorkspacePersistence} from './workspace-session.mjs?v=source-rout
 import {decodeWorkspaceState} from './workspace-state.mjs?v=project-switch-v051-1';
 import {validateWorkspaceBinding} from './integration/bridge-host.mjs?v=source-route-v0753-1';
 
-const STUDIO_RELEASE={version:'0.7.55',build:'font-size-v0755-1'};
+const STUDIO_RELEASE={version:'0.7.56',build:'label-tables-v0756-1'};
 installBrowserZoomGuard();
 window.FigureAppRelease?.assertRunning(STUDIO_RELEASE);
 if(window.FigureAppRelease&&!await window.FigureAppRelease.startup())throw Error('最新版へ切り替えています。');
@@ -140,6 +142,15 @@ const panelLabelEditor=createPanelLabelEditor({root:$('#panelLabelEditor'),mathP
   writePanelLabelContent(object,options.content);object.textMode=options.textMode;object.fontSize=options.fontSize;fitPanelLabelText(object);
  });
 },onClose:()=>svg.focus({preventScroll:true})});
+let studioLabelColorInput;
+const studioLabelColors=createColorPanel({
+ dialog:$('#studioLabelTableColors'),
+ onChoose(value){studioLabelColorInput.value=value;studioLabelColorInput.dispatchEvent(new Event('change',{bubbles:true}));}
+});
+const studioLabelEditor=createLabelTableEditor({root:$('#studioLabelTableEditor'),fields:studioLabelEditorFields,
+ onColor(input,title,anchor){studioLabelColorInput=input;studioLabelColors.open(input,title,{anchor});}});
+const studioLabelTable=createStudioLabelTable({root:$('#studioLabelTable'),editor:studioLabelEditor,read:readStudioLabelStyle,
+ apply:applyStudioLabelTable,add:addStudioTableLabel,notify:toast});
 const presentationTexRenderer=createTexRenderer({measure:(text,object)=>{measure.font=font(object);return measure.measureText(text).width;}});
 let presentationScroll=null;
 const presentation=createPresentation({
@@ -229,11 +240,72 @@ function fitPanelLabelText(object,figure=doc){
  if(outside&&changed)object.y+=oldHeight-object.h;
  return changed;
 }
+const labelBackgroundDefaults={visible:false,color:'#ffffff',opacity:.65};
+function tableLabelBox(label,image){
+ if(!image)return null;
+ const panels=!label.panelLabelTargetId&&label.groupId?doc.objects.filter(object=>object.type==='image'&&object.groupId===label.groupId):[image];
+ return bounds(panels.map(panel=>panelLabelFrame(panel)||objectBounds(panel)));
+}
+function readStudioLabelStyle(label,image){
+ const box=tableLabelBox(label,image),placement=label.panelLabelPlacement,background=label.panelLabelBackground??labelBackgroundDefaults;
+ const color=normalizePaletteColor(label.fill);
+ return {...readPanelLabelContent(label),visible:!label.panelLabelHidden,anchor:placement?.anchor??(box?(label.y<box.y?'outside-top-left':'top-left'):null),
+  gap:toMM(placement?.gap??0),textMode:label.textMode??'auto',fontFamily:label.fontFamily??'Arial',fontSize:label.fontSize,
+  bold:!!label.bold,italic:!!label.italic,underline:!!label.underline,color:/^#[\da-f]{6}$/i.test(color)?color:'#000000',
+  background:background.visible,backgroundColor:background.color,backgroundOpacity:background.opacity};
+}
+function measureLabelText(text,object){measure.font=font(object);return measure.measureText(text);}
+function applyStudioLabelTable(figure,targets,patch){
+ if(figure!==doc||projectSaving||projectOpening||updateReloading)throw Error('編集するFigureを選び直してください。');
+ const locked=new Set(doc.objects.filter(object=>object.locked&&object.groupId).map(object=>object.groupId));
+ const staged=targets.map(({label,image})=>{
+  if(!doc.objects.includes(label)||label.locked||locked.has(label.groupId))throw Error('編集するパネルラベルを選び直してください。');
+  const next=clone(label);
+  if(['text','subtext','parentheses'].some(key=>Object.hasOwn(patch,key))){
+   const content=readPanelLabelContent(label);
+   for(const key of ['text','subtext','parentheses'])if(Object.hasOwn(patch,key))content[key]=patch[key];
+   writePanelLabelContent(next,content);
+  }
+  for(const key of ['textMode','fontFamily','fontSize','bold','italic','underline'])if(Object.hasOwn(patch,key))next[key]=patch[key];
+  if(Object.hasOwn(patch,'visible'))next.panelLabelHidden=!patch.visible;
+  if(Object.hasOwn(patch,'color'))next.fill=patch.color;
+  if(['background','backgroundColor','backgroundOpacity'].some(key=>Object.hasOwn(patch,key))){
+   const original=next.panelLabelBackground??labelBackgroundDefaults;
+   next.panelLabelBackground={visible:patch.background??original.visible,color:patch.backgroundColor??original.color,opacity:patch.backgroundOpacity??original.opacity};
+  }
+  if(['text','subtext','parentheses','textMode','fontFamily','fontSize','bold','italic','underline'].some(key=>Object.hasOwn(patch,key)))fitPanelLabelText(next,figure);
+  if(Object.hasOwn(patch,'anchor')||Object.hasOwn(patch,'gap')){
+   const box=tableLabelBox(label,image);
+   if(!box)throw Error('画像と関連付けられたラベルを選んでください。');
+   const current=readStudioLabelStyle(label,image);
+   placePanelLabel(next,box,{anchor:patch.anchor??current.anchor,gap:mm(patch.gap??current.gap)},measureLabelText);
+  }
+  return {label,next};
+ });
+ change(()=>{for(const {label,next} of staged)Object.assign(label,next);});
+}
+function addStudioTableLabel(figure,image){
+ if(figure!==doc||projectSaving||projectOpening||updateReloading||!doc.objects.includes(image)||image.locked||
+    image.groupId&&doc.objects.some(object=>object.groupId===image.groupId&&object.locked))throw Error('固定されていない画像を選んでください。');
+ if(doc.objects.length>=3000)throw Error('オブジェクトは3000個までです。');
+ const rows=studioPanelLabelRows(doc),index=rows.findIndex(row=>row.image===image),labels=rows[index].labels;
+ const base=panelLabelText(index+1,'alpha').replace(/^\(|\)$/g,'');
+ const used=new Set(labels.map(label=>readStudioLabelStyle(label,image).anchor));
+ const anchors=['outside-top-left',...labelPositionChoices.map(([anchor])=>anchor)];
+ const anchor=anchors.find(value=>!used.has(value))??'outside-bottom-left';
+ const groupId=image.groupId||uid();
+ const label=makeObject('text',{panelLabel:true,panelLabelTargetId:image.id,groupId,fill:'#000000',stroke:'none'});
+ if(image.groupStack?.length)label.groupStack=[...image.groupStack];
+ writePanelLabelContent(label,{text:labels.length?`${base}-${labels.length+1}`:base,subtext:'',parentheses:true});
+ fitText(label);placePanelLabel(label,panelLabelFrame(image)||objectBounds(image),{anchor,gap:0},measureLabelText);
+ change(()=>{image.groupId=groupId;doc.objects.push(label);});
+}
+const labelIsDisplayed=object=>!object.panelLabel||showPanelLabels&&!object.panelLabelHidden;
 function textLines(o){if(o.textAutoSize)return naturalTextLines(o.text);measure.font=font(o);const out=[];for(const paragraph of o.text.split('\n')){let line='';for(const c of paragraph){if(line&&measure.measureText(line+c).width>Math.max(1,o.w-2)){out.push(line);line=c;}else line+=c;}out.push(line);}return out;}
 function drawContent(o,g,full=false,sourceAssets,textRenderer=texRenderer){
  const mathText=o.type==='text'&&textRenderer.hasMath(o);
  g.replaceChildren();g.style.visibility=!full&&editingId===o.id&&(editingTexSession||mathText||!(o.type==='text'&&o.stroke&&o.stroke!=='none'&&o.strokeWidth>0&&(o.strokeTransparency??0)<100))?'hidden':'';g.setAttribute('transform',transform(o));g.setAttribute('opacity',o.opacity??1);g.setAttribute('fill-opacity',1-(o.fillTransparency??0)/100);g.setAttribute('stroke-opacity',1-(o.strokeTransparency??0)/100);g.setAttribute('data-id',o.id);g.style.cursor=o.locked?'default':'move';
- if(o.panelLabel&&!showPanelLabels)return;
+ if(!labelIsDisplayed(o))return;
  if(o.type==='image'){
   const a=(sourceAssets||assets).get(o.assetId);
   if(!a){g.append(el('rect',{width:o.w,height:o.h,fill:'#f4ddd9',stroke:'#c27466'}));g.append(el('text',{x:5,y:18,'font-size':10},'画像が見つかりません'));}
@@ -247,6 +319,8 @@ function drawContent(o,g,full=false,sourceAssets,textRenderer=texRenderer){
   }
  }
  else if(o.type==='text'){
+ const background=o.panelLabel&&o.panelLabelBackground;
+ if(background?.visible)g.append(el('rect',{width:o.w,height:o.h,fill:background.color,'fill-opacity':background.opacity,stroke:'none'}));
  const layout=mathText&&(full||editingId!==o.id)?textRenderer.getLayout(o):null;g.append(...renderTextPaint(o,{el,lines:layout?undefined:textLines(o),layout,uniqueId:uid()}));
  if(!full)g.prepend(el('rect',{width:Math.max(o.w,5),height:Math.max(o.h,o.fontSize*1.2,layout?.height??0),fill:'transparent','data-hit':'true'}));
  }else if(o.type==='line'||o.type==='arrow'){
@@ -265,7 +339,7 @@ function render(){
  if(!gesture)editorCanvas=pageFrame(doc);
  syncFigure();renderFigureTabs();svg.setAttribute('viewBox',canvasViewBox(editorCanvas));$('#docName').value=doc.name;paintCanvasSettings();const figureLabel=$('#canvasFigureLabel');if(figureLabel){figureLabel.textContent=`Figure ${figures.findIndex(f=>f.id===doc.id)+1}`;figureLabel.title=doc.name;}
  const ids=new Set(doc.objects.map(o=>o.id));for(const[id,n]of nodes)if(!ids.has(id)){n.remove();nodes.delete(id);}for(const o of doc.objects){let g=nodes.get(o.id);if(!g){g=el('g');nodes.set(o.id,g);}drawContent(o,g);objects.append(g);}selection=selection.filter(id=>ids.has(id));
- setScale(scale);renderInspector();renderLayers();updateToolbar();document.title=`${doc.name} · Figure Studio`;
+ studioLabelTable.sync(doc);setScale(scale);renderInspector();renderLayers();updateToolbar();document.title=`${doc.name} · Figure Studio`;
 }
 function paintCanvasSettings(){
  const sizing=doc.canvasSizing;
@@ -461,7 +535,7 @@ viewport.addEventListener('pointermove',e=>{
  const {x:canvasX,y:canvasY,width,height}=editorCanvas;
  const candidatesX=doc.canvasSizing?.width==='auto'?[]:[canvasX,canvasX+width/2,canvasX+width];
  const candidatesY=doc.canvasSizing?.height==='auto'?[]:[canvasY,canvasY+height/2,canvasY+height];
- for(const o of doc.objects)if(!selection.includes(o.id)&&(showPanelLabels||!o.panelLabel)){const b=objectBounds(o);candidatesX.push(b.x,b.x+b.w/2,b.x+b.w);candidatesY.push(b.y,b.y+b.h/2,b.y+b.h);}
+ for(const o of doc.objects)if(!selection.includes(o.id)&&(!o.panelLabel||showPanelLabels&&!o.panelLabelHidden)){const b=objectBounds(o);candidatesX.push(b.x,b.x+b.w/2,b.x+b.w);candidatesY.push(b.y,b.y+b.h/2,b.y+b.h);}
  const snap=(value,size,targets)=>{let best=4/scale,out=0;for(const t of targets)for(const q of [value,value+size/2,value+size])if(Math.abs(t-q)<best){best=Math.abs(t-q);out=t-q;}return out;};x+=snap(g.box.x+x,g.box.w,candidatesX);y+=snap(g.box.y+y,g.box.h,candidatesY);}
  for(const old of g.initial){const o=doc.objects.find(v=>v.id===old.id);o.x=old.x+x;o.y=old.y+y;}queueFast();
  }else if(g.kind==='resize'){
@@ -1473,6 +1547,7 @@ window.FigureStudioWorkspaceUpdate={
  release:STUDIO_RELEASE,
  setUpdateReloading(value){updateReloading=!!value;},
  async capture(){
+  if(studioLabelEditor.open)throw Error('パネルラベルの編集を適用またはキャンセルしてください。');
   if(updateReloading||projectSaving||projectOpening&&!projectVersionChecking)throw Error('Studioの保存・読み込みが完了してから更新してください。');
   if(pathDrawing?.drawing&&!pathDrawing.finish())throw Error('作図中の線を確定するか、Escで取り消してください。');
   if(!commitFocusedProperty())throw Error('入力中の数値を確定してください。');

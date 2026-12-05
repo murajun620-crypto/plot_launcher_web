@@ -1,4 +1,4 @@
-import {bounds,objectBounds,selectionUnits,makeObject,mm,uid,clone,TEXT_MODES} from './model.mjs?v=panel-content-v0735-1';
+import {bounds,objectBounds,selectionUnits,makeObject,mm,uid,clone,TEXT_MODES} from './model.mjs?v=label-tables-1';
 import {hasTexMath} from './tex.mjs?v=panel-label-tex-v0737-1';
 
 import {readPanelLabelContent,writePanelLabelContent} from './panel-label-content.mjs?v=panel-content-v0735-1';
@@ -65,6 +65,26 @@ export function panelLabelAssignments(doc,units,{style='grouped',start=1,numberi
  });
 }
 
+export function placePanelLabel(label,box,{anchor,gap},measureText=()=>null){
+ const outside=anchor.startsWith('outside-'),above=anchor.includes('top'),right=anchor.endsWith('right');
+ label.x=anchor.endsWith('center')?box.x+(box.w-label.w)/2:
+  right?box.x+box.w-label.w-(outside?0:gap):box.x+(outside?0:gap);
+ if(!outside)label.y=above?box.y+gap:box.y+box.h-label.h-gap;
+ else if(!above)label.y=box.y+box.h+gap;
+ else if(hasTexMath(label))label.y=box.y-label.h-Math.min(box.w,box.h)*.003-gap;
+ else{
+  // Match MiFiTo's tight glyph spacing above a panel.
+  const {fontSize}=label,lines=label.text.replace(/\r\n?/g,'\n').split('\n');
+  const metrics=measureText(lines.at(-1),label);
+  const ascent=Number.isFinite(metrics?.actualBoundingBoxAscent)?metrics.actualBoundingBoxAscent:fontSize*.75;
+  const descent=Number.isFinite(metrics?.actualBoundingBoxDescent)?metrics.actualBoundingBoxDescent:fontSize*.2;
+  const bottom=fontSize*.95+descent+Math.max(0,fontSize-ascent-descent)+(lines.length-1)*fontSize*1.25;
+  label.y=box.y-bottom-Math.min(box.w,box.h)*.003-gap;
+ }
+ if(!Number.isFinite(label.x)||!Number.isFinite(label.y)||Math.abs(label.x)>1e6||Math.abs(label.y)>1e6)throw Error('ラベルを配置できる範囲を超えています。');
+ label.panelLabelPlacement={anchor,gap};
+}
+
 /** Labels are ordinary editable text; group membership makes them travel with panels. */
 export function applyPanelLabels(doc,ids,{scope='selection',style='grouped',start=1,numbering={},subtext,textMode,fontSize=9,bold=false,gap=0,position='outside'}={},fitText=()=>{},measureText=()=>null,getFrame=()=>null){
  if(!PANEL_LABEL_STYLES.includes(style)||!Number.isSafeInteger(start)||start<1||start>9999||!Number.isFinite(fontSize)||fontSize<1||fontSize>1000||!Number.isFinite(gap)||gap<0||gap>mm(100)||!['outside','inside'].includes(position))throw Error('ラベルの設定を確認してください。');
@@ -82,20 +102,7 @@ export function applyPanelLabels(doc,ids,{scope='selection',style='grouped',star
    writePanelLabelContent(label,{text,subtext:subtext??(previous?readPanelLabelContent(previous).subtext:''),parentheses:text.startsWith('(')&&text.endsWith(')')});
    if(!previous)Object.assign(label,{fill:'#000000',stroke:'none',fontFamily:'Arial'});
    fitText(label);
-   label.x=box.x+(position==='inside'?gap:0);
-   if(position==='inside')label.y=box.y+gap;
-   else if(hasTexMath(label))label.y=box.y-label.h-Math.min(box.w,box.h)*.003-gap;
-   else{
-    // MiFiTo uses a tight glyph box with a one-em text allocation and a
-    // small image-relative clearance, rather than Studio's padded edit box.
-    const lines=label.text.replace(/\r\n?/g,'\n').split('\n');
-    const metrics=measureText(lines.at(-1),label);
-    const ascent=Number.isFinite(metrics?.actualBoundingBoxAscent)?metrics.actualBoundingBoxAscent:fontSize*.75;
-    const descent=Number.isFinite(metrics?.actualBoundingBoxDescent)?metrics.actualBoundingBoxDescent:fontSize*.2;
-    const bottom=fontSize*.95+descent+Math.max(0,fontSize-ascent-descent)+(lines.length-1)*fontSize*1.25;
-    label.y=box.y-bottom-Math.min(box.w,box.h)*.003-gap;
-   }
-   if(!Number.isFinite(label.x)||!Number.isFinite(label.y)||Math.abs(label.x)>1e6||Math.abs(label.y)>1e6)throw Error('ラベルを配置できる範囲を超えています。');
+   placePanelLabel(label,box,{anchor:position==='inside'?'top-left':'outside-top-left',gap},measureText);
    return label;
   });
   return {unit,groupId,labels:placed};

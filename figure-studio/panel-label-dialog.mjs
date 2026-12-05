@@ -1,7 +1,7 @@
 import {panelLabelDisplay,readPanelLabelContent} from './panel-label-content.mjs?v=panel-content-v0735-1';
 import {hasTexMath} from './tex.mjs?v=panel-label-tex-v0737-1';
-import {mm} from './model.mjs?v=panel-content-v0735-1';
-import {panelLabelUnits,panelLabelAssignments} from './panel-labels.mjs?v=group-panel-labels-v0752-1';
+import {mm} from './model.mjs?v=label-tables-1';
+import {panelLabelUnits,panelLabelAssignments} from './panel-labels.mjs?v=label-tables-1';
 
 export function createPanelLabelDialog({root,getDocument,getSelection,getFrame,onApply,onClose=()=>{},mathPreview}){
  const form=root.querySelector('form'),field=name=>form.elements.namedItem(name),summary=root.querySelector('[data-panel-summary]'),preview=root.querySelector('[data-panel-preview]'),error=root.querySelector('[data-panel-error]'),apply=root.querySelector('[type="submit"]');

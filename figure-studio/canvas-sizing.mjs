@@ -1,4 +1,4 @@
-import {objectBounds,mm} from './model.mjs?v=source-route-v0753-1';
+import {objectBounds,mm} from './model.mjs?v=label-tables-1';
 import {arrowGeometry} from './arrowheads.mjs';
 
 export const DEFAULT_CANVAS_MARGIN=mm(5);
@@ -30,7 +30,7 @@ export function canvasFrame(figure,{showPanelLabels=true}={}){
  if(sizing?.width!=='auto'&&sizing?.height!=='auto')return frame;
  let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
  for(const object of figure.objects){
-  if(object.opacity===0||object.panelLabel&&!showPanelLabels)continue;
+  if(object.opacity===0||object.panelLabel&&(!showPanelLabels||object.panelLabelHidden))continue;
   const box=inkBounds(object);
   left=Math.min(left,box.x);right=Math.max(right,box.x+box.w);
   top=Math.min(top,box.y);bottom=Math.max(bottom,box.y+box.h);
