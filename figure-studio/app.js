@@ -67,7 +67,7 @@ import {installWorkspacePersistence} from './workspace-session.mjs?v=source-rout
 import {decodeWorkspaceState} from './workspace-state.mjs?v=project-switch-v051-1';
 import {validateWorkspaceBinding} from './integration/bridge-host.mjs?v=source-route-v0753-1';
 
-const STUDIO_RELEASE={version:'0.7.53',build:'source-route-v0753-1'};
+const STUDIO_RELEASE={version:'0.7.54',build:'drag-move-v0754-1'};
 installBrowserZoomGuard();
 window.FigureAppRelease?.assertRunning(STUDIO_RELEASE);
 if(window.FigureAppRelease&&!await window.FigureAppRelease.startup())throw Error('最新版へ切り替えています。');
@@ -457,7 +457,11 @@ viewport.addEventListener('pointermove',e=>{
  }else if(g.kind==='move'){
  g.moved ||= Math.hypot(dx,dy)*scale>=3;if(!g.moved)return;
  let x=dx,y=dy;if(e.shiftKey){if(Math.abs(x)>Math.abs(y))y=0;else x=0;}
- if(!e.altKey){const {x,y,width,height}=editorCanvas,candidatesX=doc.canvasSizing?.width==='auto'?[]:[x,x+width/2,x+width],candidatesY=doc.canvasSizing?.height==='auto'?[]:[y,y+height/2,y+height];for(const o of doc.objects)if(!selection.includes(o.id)&&(showPanelLabels||!o.panelLabel)){const b=objectBounds(o);candidatesX.push(b.x,b.x+b.w/2,b.x+b.w);candidatesY.push(b.y,b.y+b.h/2,b.y+b.h);}
+ if(!e.altKey){
+ const {x:canvasX,y:canvasY,width,height}=editorCanvas;
+ const candidatesX=doc.canvasSizing?.width==='auto'?[]:[canvasX,canvasX+width/2,canvasX+width];
+ const candidatesY=doc.canvasSizing?.height==='auto'?[]:[canvasY,canvasY+height/2,canvasY+height];
+ for(const o of doc.objects)if(!selection.includes(o.id)&&(showPanelLabels||!o.panelLabel)){const b=objectBounds(o);candidatesX.push(b.x,b.x+b.w/2,b.x+b.w);candidatesY.push(b.y,b.y+b.h/2,b.y+b.h);}
  const snap=(value,size,targets)=>{let best=4/scale,out=0;for(const t of targets)for(const q of [value,value+size/2,value+size])if(Math.abs(t-q)<best){best=Math.abs(t-q);out=t-q;}return out;};x+=snap(g.box.x+x,g.box.w,candidatesX);y+=snap(g.box.y+y,g.box.h,candidatesY);}
  for(const old of g.initial){const o=doc.objects.find(v=>v.id===old.id);o.x=old.x+x;o.y=old.y+y;}queueFast();
  }else if(g.kind==='resize'){
