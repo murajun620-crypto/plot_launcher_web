@@ -3,14 +3,26 @@ import {configForSheet} from './sheets.js?v=5cfb9085dbdb';
 import {identifyPlotProject,openedPlotIdentity,resolvePlotImage} from './plot-sync.mjs';
 import {STUDIO_FONTS} from './studio-fonts.mjs?v=studio-fonts-1';
 
-export function setPlotProjectFont(saved,family){
+export function setPlotProjectFont(saved,family,fontSize=null){
  if(!STUDIO_FONTS.includes(family))throw Error('共通フォントを選んでください。');
+ if(fontSize!==null&&(!Number.isFinite(fontSize)||fontSize<4||fontSize>21))throw Error('文字サイズは4〜21 ptで指定してください。');
  const result=structuredClone(saved),workspace=result.workspace;
  const settings=[result.settings,workspace.sharedSettings,...(workspace.sheetSettings||[]).map(sheet=>sheet.settings)];
  for(const config of settings.filter(Boolean)){
   config.axes.fontFamily=family;
   config.axes.japaneseFontFamily='Noto Sans JP';
-  for(const annotation of config.annotations||[])if(annotation.type==='text')annotation.font_family=family;
+  for(const annotation of config.annotations||[])if(annotation.type==='text'){
+   annotation.font_family=family;
+   if(fontSize!==null)annotation.font_size=fontSize;
+  }
+  if(fontSize===null)continue;
+  // Plot stores axis and trend text sizes relative to the 8 pt base.
+  Object.assign(config.axes,{fontScale:fontSize/8,labelFontScale:1,tickFontScale:8/7,legendFontScale:8/7});
+  for(const series of config.series||[]){
+   series.trendFontSize=8;
+   if(series.legendFontSize!=null&&series.legendFontSize!=='')series.legendFontSize=fontSize;
+  }
+  for(const entry of Object.values(config.options?.legendEntries||{}))if(entry.fontSize!=null&&entry.fontSize!=='')entry.fontSize=fontSize;
  }
  return result;
 }
@@ -52,11 +64,11 @@ function workerClient(status){
 export function createStudioPlotFontJob({status=()=>{}}={}){
  let client;
  return {
-  async render({project,name,family,imageIds}){
+  async render({project,name,family,fontSize=null,imageIds}){
    if(!project.size||project.size>PROJECT_MAX_SIZE)throw Error('PlotLauncherプロジェクトは130 MB以内にしてください。');
    const raw=JSON.parse(await project.text()),identity=await identifyPlotProject(raw);
    const current=await openedPlotIdentity(identity,name);
-   const updated=setPlotProjectFont(raw,family);
+   const updated=setPlotProjectFont(raw,family,fontSize);
    const toProject=({projectId=current.projectId,fileName=name,sourceFileLink=null}={})=>new Blob([JSON.stringify({...updated,workspace:{...updated.workspace,sourceFileLink,figureStudioProjectId:projectId,projectFileName:fileName}})],{type:'application/json'});
    updated.workspace={...updated.workspace,figureStudioProjectId:current.projectId,projectFileName:name};
    const nextIdentity=await identifyPlotProject(updated);

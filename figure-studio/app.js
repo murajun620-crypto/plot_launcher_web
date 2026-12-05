@@ -1,6 +1,6 @@
 import {prepareSourceProjectSaves,sourceSaveMessage} from './source-project-save.mjs?v=source-save-v0736-1';
 import {STUDIO_FONTS,ensureStudioFont,studioFontStyle} from '../studio-fonts.mjs?v=studio-fonts-1';
-import {createStudioPlotFontJob,rebindStudioPlotProject} from '../studio-plot-fonts.mjs?v=studio-fonts-1';
+import {createStudioPlotFontJob,rebindStudioPlotProject} from '../studio-plot-fonts.mjs?v=studio-font-size-1';
 import {identifyNativeFontProject,linkedFontProjects,pendingFontProjects,fontProjectKey,groupFontSaves,sourceFontSaveAdapter} from './source-font-projects.mjs?v=studio-fonts-1';
 import {chooseProjectFileAction} from '../project-file-dialog.mjs?v=763af978d615';
 import {fitTextBox,naturalTextLines} from './text-fit.mjs?v=nested-groups-v0712-1';
@@ -67,7 +67,7 @@ import {installWorkspacePersistence} from './workspace-session.mjs?v=source-rout
 import {decodeWorkspaceState} from './workspace-state.mjs?v=project-switch-v051-1';
 import {validateWorkspaceBinding} from './integration/bridge-host.mjs?v=source-route-v0753-1';
 
-const STUDIO_RELEASE={version:'0.7.54',build:'drag-move-v0754-1'};
+const STUDIO_RELEASE={version:'0.7.55',build:'font-size-v0755-1'};
 installBrowserZoomGuard();
 window.FigureAppRelease?.assertRunning(STUDIO_RELEASE);
 if(window.FigureAppRelease&&!await window.FigureAppRelease.startup())throw Error('最新版へ切り替えています。');
@@ -707,15 +707,15 @@ function workspacePersistence(){const api=getFigureWorkspace(window);return api?
 const saveSourceOption=$('#saveSourceProjects');
 try{saveSourceOption.checked=localStorage.getItem('figure-studio-save-source-projects')!=='off';}catch{}
 saveSourceOption.addEventListener('change',()=>{try{localStorage.setItem('figure-studio-save-source-projects',saveSourceOption.checked?'on':'off');}catch{}});
-const sourceFontDialog=$('#sourceFontDialog'),sourceFontField=$('#sourceFontFamily'),sourceFontScope=$('#sourceFontScope'),sourceFontStatus=$('#sourceFontStatus');
+const sourceFontDialog=$('#sourceFontDialog'),sourceFontField=$('#sourceFontFamily'),sourceFontSize=$('#sourceFontSize'),sourceFontScope=$('#sourceFontScope'),sourceFontStatus=$('#sourceFontStatus');
 sourceFontField.replaceChildren(...STUDIO_FONTS.map(family=>new Option(family,family)));
 const sourceFontLookups=new Map();
 let sourceFontLookupController=null;
-const miFiToFontModule=()=>import(new URL(new URL(SOURCE_APPS.mifito.url).pathname+'studio-mifito-fonts.mjs?v=studio-fonts-1',location.origin));
+const miFiToFontModule=()=>import(new URL(new URL(SOURCE_APPS.mifito.url).pathname+'studio-mifito-fonts.mjs?v=studio-font-size-1',location.origin));
 const mountedSourceEditor=app=>getFigureWorkspace(window)?window.parent.document.getElementById(app+'-frame')?.contentWindow?.FigureStudioWorkspaceState:null;
 
 function openSourceFontDialog(){
- finishText();sourceFontStatus.textContent='';sourceFontDialog.showModal();sourceFontField.focus();
+ finishText();sourceFontSize.value='';sourceFontStatus.textContent='';sourceFontDialog.showModal();sourceFontField.focus();
 }
 function checkFontEditor(entry,projectId,previousProjectId){
  const live=mountedSourceEditor(entry.app)?.sourceFontInfo?.();
@@ -777,12 +777,13 @@ sourceFontDialog.addEventListener('cancel',event=>{if(sourceFontsApplying)event.
 $('#sourceFontClose').addEventListener('click',()=>{if(!sourceFontsApplying)sourceFontDialog.close();});
 sourceFontDialog.querySelector('form').addEventListener('submit',async event=>{
  event.preventDefault();if(sourceFontsApplying)return;
+ const fontSize=sourceFontSize.value===''?null:sourceFontSize.valueAsNumber;
  const family=sourceFontField.value,scope=sourceFontScope.value==='figure'?doc.id:null,owner=bookId,startRevision=revision;
  const check=()=>{if(bookId!==owner||revision!==startRevision)throw Error('編集中のFigureに変更がありました。もう一度実行してください。');};
  const mark=text=>{sourceFontStatus.textContent=text;};
  const plotJob=createStudioPlotFontJob({status:mark}),staged=[],seen=new Map();
  sourceFontsApplying=true;sourceFontDialog.setAttribute('aria-busy','true');
- for(const control of sourceFontDialog.querySelectorAll('button,select'))control.disabled=true;
+ for(const control of sourceFontDialog.querySelectorAll('button,select,input'))control.disabled=true;
  try{
   await ensureStudioFont(family);
   const keyFor=entry=>fontProjectKey(entry.app,entry.name,entry.references[0].panel.source.projectId||entry.asset.id);
@@ -792,7 +793,7 @@ sourceFontDialog.querySelector('form').addEventListener('submit',async event=>{
    const {app,asset,name,references}=entry;
    mark(`${index+1} / ${projects.length}　${name} の文字を描き直しています…`);
    const project=dataURLToBlob(asset.dataUrl);
-   const input={project,name,family,imageIds:[...new Set(references.map(({panel})=>panel.source.imageId||null))]};
+   const input={project,name,family,fontSize,imageIds:[...new Set(references.map(({panel})=>panel.source.imageId||null))]};
    const rendered=app==='plot'?await plotJob.render(input):await (await miFiToFontModule()).renderStudioMiFiToFonts(input);
    const key=fontProjectKey(app,name,rendered.projectId);
    if(seen.has(key)&&seen.get(key)!==rendered.signature)throw Error(`${name} の異なる編集結果が複数あります。最新版をStudioに反映してからお試しください。`);
@@ -827,16 +828,19 @@ sourceFontDialog.querySelector('form').addEventListener('submit',async event=>{
   for(const figure of figures){
    if(scope&&figure.id!==scope)continue;
    for(const object of figure.objects)if(object.type==='text'&&!object.locked){
-    object.fontFamily=family;if(object.panelLabel)fitPanelLabelText(object,figure);else if(object.textAutoSize)fitText(object);
+    object.fontFamily=family;
+    if(fontSize!==null)object.fontSize=fontSize;
+    if(object.panelLabel)fitPanelLabelText(object,figure);else if(object.textAutoSize)fitText(object);
    }
   }
   record(before);sourceFontDialog.close();
   scanFontSources(pendingFontProjects(figures,assets));
-  toast(staged.length?`フォントを ${family} に統一しました。Studioの保存で元プロジェクトにも反映します`:`フォントを ${family} に統一しました`);
+  const style=fontSize===null?family:`${family}、${fontSize} pt`;
+  toast(`フォントを ${style} に統一しました`+(staged.length?'。Studioの保存で元プロジェクトにも反映します':''));
  }catch(error){mark(error.message);}
  finally{
   plotJob.close();sourceFontsApplying=false;sourceFontDialog.removeAttribute('aria-busy');
-  for(const control of sourceFontDialog.querySelectorAll('button,select'))control.disabled=false;
+  for(const control of sourceFontDialog.querySelectorAll('button,select,input'))control.disabled=false;
  }
 });
 const workFolders=createProjectWorkFolders(),workFolderListeners=new Set();
