@@ -33,7 +33,7 @@ import {readPanelLabelContent,writePanelLabelContent} from './panel-label-conten
 import {createPanelLabelEditor} from './panel-label-editor.mjs?v=panel-label-tex-v0737-1';
 import {applyPanelLabels,panelLabelText,placePanelLabel} from './panel-labels.mjs?v=label-tables-1';
 import {createLabelTableEditor,labelPositionChoices} from './label-table-ui.mjs?v=label-tables-1';
-import {createStudioLabelTable,studioLabelEditorFields,studioPanelLabelRows} from './studio-label-table.mjs?v=label-tables-1';
+import {createStudioLabelTable,studioLabelEditorFields,studioPanelLabelRows} from './studio-label-table.mjs?v=label-row-1';
 import {plotPanelBounds} from './plot-frame.mjs?v=source-save-v0736-1';
 import {createPanelLabelDialog} from './panel-label-dialog.mjs?v=label-tables-1';
 import {createColorPickers,createColorPanel,normalizePaletteColor} from './colors.mjs?v=unified-palette-1';
@@ -69,7 +69,7 @@ import {installWorkspacePersistence} from './workspace-session.mjs?v=source-rout
 import {decodeWorkspaceState} from './workspace-state.mjs?v=project-switch-v051-1';
 import {validateWorkspaceBinding} from './integration/bridge-host.mjs?v=source-route-v0753-1';
 
-const STUDIO_RELEASE={version:'0.7.56',build:'label-tables-v0756-1'};
+const STUDIO_RELEASE={version:'0.7.57',build:'label-row-v0757-1'};
 installBrowserZoomGuard();
 window.FigureAppRelease?.assertRunning(STUDIO_RELEASE);
 if(window.FigureAppRelease&&!await window.FigureAppRelease.startup())throw Error('最新版へ切り替えています。');

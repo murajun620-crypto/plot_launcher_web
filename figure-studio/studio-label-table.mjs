@@ -54,13 +54,14 @@ export function createStudioLabelTable({root,editor,read,apply,add,notify}){
  }
  function lockedGroups(){return new Set(figure.objects.filter(object=>object.locked&&object.groupId).map(object=>object.groupId));}
  function createRow(row){
-  const tr=doc.createElement('tr'),heading=doc.createElement('th'),name=doc.createElement('span'),inputs=[];
-  heading.scope='row';heading.append(name);tr.append(heading);
+  const tr=doc.createElement('tr'),heading=doc.createElement('th'),controls=doc.createElement('div'),name=doc.createElement('span'),inputs=[];
+  controls.className='label-table-image';name.className='label-table-image-name';
+  heading.scope='row';controls.append(name);heading.append(controls);tr.append(heading);
   let addButton=null;
   if(row.image){
    addButton=labelTableButton(doc,'ラベル追加');
    addButton.onclick=()=>{try{add(figure,row.image);}catch(error){notify(error.message);}};
-   heading.append(doc.createElement('br'),addButton);
+   controls.append(addButton);
   }
   for(let index=0;index<count;index++){
    const td=doc.createElement('td'),label=row.labels[index];tr.append(td);
@@ -106,7 +107,7 @@ export function createStudioLabelTable({root,editor,read,apply,add,notify}){
    if(!entry||entry.image!==row.image||entry.labels.length!==row.labels.length||entry.labels.some((label,i)=>label!==row.labels[i])){
     entry?.tr.remove();entry=createRow(row);rendered.set(id,entry);
    }
-   if(entry.name.textContent!==row.name)entry.name.textContent=row.name;
+   if(entry.name.textContent!==row.name){entry.name.textContent=row.name;entry.name.title=row.name;}
    if(entry.addButton)entry.addButton.disabled=row.image.locked||groups.has(row.image.groupId);
    for(const {label,visible,text,subtext,editButton} of entry.inputs){
     const data=readPanelLabelContent(label);

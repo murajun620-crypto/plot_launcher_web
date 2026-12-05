@@ -1,14 +1,15 @@
 /* Label editing in the image settings table and Studio. */
-.label-table-column-heading{min-width:196px}
+.label-table-column-heading{min-width:220px;white-space:nowrap}
 .label-table-column-heading>span{margin-right:6px}
 .label-table-button{width:auto;min-height:23px;padding:2px 6px;border:1px solid var(--border,#ccd8d7);border-radius:4px;background:#f4f8f7;color:#175c55;font:inherit;white-space:nowrap;cursor:pointer}
 .label-table-button:hover:not(:disabled){background:#e2f1ee}
 .label-table-button:disabled{cursor:default;opacity:.45}
-.label-table-cell{display:grid;grid-template-columns:auto minmax(80px,1fr) auto;align-items:center;gap:4px;min-width:196px}
+.label-table-image{display:flex;align-items:center;min-width:0;gap:5px;white-space:nowrap}
+.label-table-image-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.label-table-image .label-table-button{flex:none}
+.label-table-cell{display:grid;grid-template-columns:auto minmax(86px,1.2fr) minmax(66px,1fr) auto;align-items:center;gap:4px;min-width:220px}
 .label-table-cell input[type="checkbox"]{width:auto;min-width:0;margin:0}
-.label-table-cell textarea{width:100%;min-width:0;min-height:24px;margin:0;padding:3px 5px;resize:vertical;font:inherit;line-height:1.3}
-.label-table-cell textarea:nth-of-type(1){grid-column:2/4}
-.label-table-cell textarea:nth-of-type(2){grid-column:2}
+.label-table-cell textarea{box-sizing:border-box;width:100%;min-width:0;height:24px;min-height:0;margin:0;padding:3px 5px;overflow:hidden;resize:none;white-space:pre;font:inherit;line-height:16px}
 .label-table-dialog{width:min(520px,calc(100vw - 24px));max-height:calc(100vh - 36px);padding:18px;overflow:auto}
 .label-table-dialog h2{margin:0 0 10px;font-size:16px}
 .label-editor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
