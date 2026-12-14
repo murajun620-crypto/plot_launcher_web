@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {portableFileLink} from '../project-file-links.mjs';
+import {MAX_SHEET_SOURCES,groupSheetSources,copySheetSources} from '../sheet-sources.mjs';
+import {settingsDataSource} from '../state.js';
 const source=await readFile(new URL('../app.js',import.meta.url),'utf8');
 function section(start,end){const a=source.indexOf(start),b=source.indexOf(end,a);assert.ok(a>=0&&b>a,start);return source.slice(a,b);}
 const helpers=section('async function checkFigureStudioProjectReplacement(','async function readProject('),reader=section('async function readProject(','async function openGalleryProject('),acceptance=section('function figureStudioResultMatchesCurrentProject(','figureStudioBridge=setupFigureBridge(');
@@ -98,14 +100,16 @@ test('normal bridge loading establishes a fresh checkpoint after the worker fini
 // Exercise the actual CSV/sample and multi-file loader entry points. A staged
 // worker error lets the test stop before unrelated controls are drawn.
 test('new data loaders check the connection before the worker, while reload and append retain the current route',async()=>{
- const single=section('async function loadFile(','function validateSampleCatalog('),multi=section('async function loadDataFiles(','async function reloadSourceData(');
- for(const kind of ['new','reload','multi-new','multi-append','multi-selection']){
+ const single=section('async function loadFile(','function validateSampleCatalog('),multi=section('async function loadDataFiles(','let pendingEditedReload =');
+ for(const kind of ['new','desktop','reload','multi-new','multi-append','multi-selection']){
   const events=[],nodes=new Map(),metadata={filename:'old.csv',sheetIndex:0,headerRow:1},data={filename:'old.csv',bytes:new Uint8Array([1]).buffer};
-  const env={loading:false,exporting:false,engineReady:true,metadata,config:{axes:{},series:[{}]},sourceData:kind==='multi-selection'?{filename:'old.csv',files:[{filename:'old.csv',bytes:data.bytes}]}:data,loadedHeader:1,sheetMode:'individual',sharedSettings:null,sheetSettings:new Map(),sourceHandles:new WeakMap(),dataFileHandles:[],renderTimer:0,revision:0,
+  const env={projectVersionChecking:false,settingsDataSource,MAX_SHEET_SOURCES,groupSheetSources,copySheetSources,selectedSheetIndices:()=>[0],
+   fileProgress:{begin:()=>({async paint(){},read:file=>file.arrayBuffer(),stage(){},fail(){},release(){}})},
+   loading:false,exporting:false,engineReady:true,metadata,config:{axes:{},series:[{}]},sourceData:kind==='multi-selection'?{filename:'old.csv',files:[{filename:'old.csv',bytes:data.bytes}]}:data,loadedHeader:1,sheetMode:'individual',sharedSettings:null,sheetSettings:new Map(),sourceHandles:new WeakMap(),dataFileHandles:[],renderTimer:0,revision:0,
    $:id=>{if(!nodes.has(id))nodes.set(id,{value:id==='#header-row'?'1':'0'});return nodes.get(id);},status(){},projectSheetSettings:()=>[],currentSharedSettings:()=>null,makeSettings:()=>({}),updateButtons(){},drawSources(){},drawMetadata(){},renderPreview(){},renderWanted:false,safeStem:s=>s,async checkFigureStudioProjectReplacement(){events.push('check');},async request(){events.push('worker');throw Error('stop after staging');},prepareFigureStudioProjectReplacement(){events.push('detach');},
   };
   const keys=Object.keys(env),load=Function(...keys,`${single}\n${multi}\nreturn {single:loadFile,multi:loadDataFiles};`)(...keys.map(k=>env[k])),file=new File(['x,y\n1,2'],'new.csv');
-  if(kind.startsWith('multi'))await load.multi([file,file],kind==='multi-append',kind==='multi-selection'?[{index:0,sheetIndex:0,headerRow:1}]:null);else await load.single(file,false,kind==='reload');
-  assert.deepEqual(events,kind==='new'||kind==='multi-new'?['check','worker']:['worker'],kind);
+  if(kind.startsWith('multi'))await load.multi([file,file],kind==='multi-append',kind==='multi-selection'?[{index:0,sheetIndex:0,headerRow:1}]:null);else await load.single(file,false,kind==='reload',false,kind==='desktop'?{plot_type:'General',xlsx_path:'new.csv'}:null);
+  assert.deepEqual(events,['new','desktop','multi-new'].includes(kind)?['check','worker']:['worker'],kind);
  }
 });

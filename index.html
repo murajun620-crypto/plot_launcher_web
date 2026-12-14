@@ -10,7 +10,7 @@
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="stylesheet" href="./style.css?v=5cfb9085dbdb">
   <link rel="stylesheet" href="./colors.css?v=unified-palette-1">
-  <script type="module" src="./release-loader.mjs?v=release-gate-1" data-release-app="plot" data-release-version="2.5.28" data-release-build="5cfb9085dbdb" data-release-entry="./app.js?v=5cfb9085dbdb"></script>
+  <script type="module" src="./release-loader.mjs?v=release-gate-1" data-release-app="plot" data-release-version="2.5.29" data-release-build="aa7a0b266501" data-release-entry="./app.js?v=aa7a0b266501"></script>
 </head>
 <body>
   <svg class="icon-definitions" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -36,10 +36,10 @@
     <div class="header-actions" role="group" aria-label="プロジェクトと設定">
       <span class="privacy-note" title="データはブラウザ内で処理します。外部には送信しません。" aria-label="データはブラウザ内で処理"><span class="privacy-dot"></span>データはブラウザ内で処理</span>
       <button id="new-project" class="button" title="現在の内容を閉じて、新しいプロジェクトを開始します。未保存の場合は確認します。"><svg><use href="#i-plus"/></svg><span>新規プロジェクト</span></button>
-      <button id="open-project" class="button quiet" title="データと設定をまとめて開きます（Ctrl/Command＋O）" disabled><svg><use href="#i-upload"/></svg><span>プロジェクトを開く</span></button>
+      <button id="open-project" class="button quiet" title="プロジェクトまたはデスクトップ版の設定JSONを開きます（Ctrl/Command＋O）" disabled><svg><use href="#i-upload"/></svg><span>プロジェクトを開く</span></button>
       <div class="project-save-group"><button id="save-project" class="button primary" title="データと設定をまとめて保存します（Ctrl/Command＋S）" disabled><svg><use href="#i-download"/></svg><span>プロジェクトを保存</span></button><details id="project-save-menu"><summary class="button primary" aria-label="プロジェクトの保存オプション" title="名前を付けて保存">▾</summary><div class="project-save-actions"><button id="save-project-as" type="button" class="button quiet" title="別のファイルとして保存します（Ctrl/Command＋Alt＋S）" disabled>名前を付けて保存</button></div></details></div>
       <input id="project-file" type="file" accept=".plotproject,.json,application/json" hidden>
-      <button id="open-settings" class="button quiet" aria-label="設定を開く" title="設定のみを開きます。先にデータを選んでください（Ctrl/Command＋Shift＋O）" disabled><svg><use href="#i-upload"/></svg><span>設定を開く</span></button>
+      <button id="open-settings" class="button quiet" aria-label="設定を開く" title="デスクトップ版・Web版の設定JSONを開きます。元データは後から選べます（Ctrl/Command＋Shift＋O）" disabled><svg><use href="#i-upload"/></svg><span>設定を開く</span></button>
       <button id="save-settings" class="button quiet" aria-label="設定を保存" title="設定のみを保存します。データは含みません（Ctrl/Command＋Shift＋S）" disabled><svg><use href="#i-download"/></svg><span>設定を保存</span></button>
       <input id="settings-file" type="file" accept=".json,application/json" hidden>
     </div>
@@ -49,8 +49,8 @@
     <aside id="controls-panel" class="controls" aria-label="グラフの設定">
       <details class="control-section data-section" open>
         <summary class="section-heading"><h2><span class="step">01</span>データ</h2><span class="section-note">Excel / CSV / TXT</span></summary>
-        <button id="drop-zone" class="button primary drop-zone" disabled title="Excel / CSV / TXTを開きます。TXTは表題・列名・単位・区切りを自動判定します。ドラッグ＆ドロップでも開けます（Ctrl/Cmd＋Alt＋O）">＋ データを開く</button>
-        <input id="data-file" type="file" accept=".xlsx,.xlsm,.xls,.csv,.txt" multiple hidden>
+        <button id="drop-zone" class="button primary drop-zone" disabled title="Excel / CSV / TXTを開きます。設定JSONと元データを一緒に選択・ドロップできます。TXTは表題・列名・単位・区切りを自動判定します（Ctrl/Cmd＋Alt＋O）">＋ データを開く</button>
+        <input id="data-file" type="file" accept=".xlsx,.xlsm,.xls,.csv,.txt,.json" multiple hidden>
         <button id="add-data" class="button quiet" disabled hidden title="別のExcel / CSV / TXTを読み込み、現在のグラフへ系列を追加します。">ファイルを追加</button><input id="add-data-files" type="file" accept=".xlsx,.xlsm,.xls,.csv,.txt" multiple hidden>
         <button id="paste-data" class="button paste-data" disabled title="Excelでセル範囲をコピーし、Ctrl/Command＋Vで貼り付けます（Ctrl/Command＋Alt＋Vでこの画面を開く）">データを貼り付け</button>
         <div id="data-drop-area" class="data-drop-area" role="region" aria-label="データファイルのドロップ先" aria-disabled="true">ここにデータをドロップ</div>
@@ -223,6 +223,17 @@
     <div class="preset-actions"><button id="export-user-presets" type="button" class="button" title="登録済みの全プリセットをJSONファイルに保存します。別のPCへの移行やバックアップに使用できます。">全件を書き出す</button><button id="import-user-presets" type="button" class="button">読み込む</button></div>
     <input id="user-presets-file" type="file" accept=".json,application/json" hidden>
     <p id="manage-presets-message" class="preset-message" role="status"></p>
+  </dialog>
+  <dialog id="settings-source-dialog" class="plot-dialog" aria-labelledby="settings-source-title" aria-describedby="settings-source-info">
+    <div class="dialog-heading"><strong id="settings-source-title">設定JSONの元データを選択</strong><button id="settings-source-cancel" type="button" class="button quiet">キャンセル</button></div>
+    <p id="settings-source-info" class="data-import-files"></p>
+    <div class="data-import-options">
+      <button id="settings-source-choose" type="button" class="button"><strong>元データを開く</strong><span>Excel / CSV / TXT を選択、またはここへドロップ</span></button>
+      <input id="settings-source-file" type="file" accept=".xlsx,.xlsm,.xls,.csv,.txt" hidden>
+      <p id="settings-source-unsaved" class="data-import-warning" hidden>元データを開くと、現在の未保存の変更は失われます。</p>
+      <button id="settings-source-current" type="button" class="button" hidden><strong>現在のシートに設定を適用</strong><span></span></button>
+      <p id="settings-source-error" class="data-import-warning" role="alert" hidden></p>
+    </div>
   </dialog>
   <dialog id="data-import-dialog" class="plot-dialog" aria-labelledby="data-import-title" aria-describedby="data-import-files">
     <div class="dialog-heading"><strong id="data-import-title">データの読み込み先</strong><button id="data-import-cancel" type="button" class="button quiet">キャンセル</button></div>

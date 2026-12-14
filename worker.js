@@ -1,9 +1,9 @@
 import {MAX_SHEET_SOURCES,groupSheetSources} from './sheet-sources.mjs?v=5cfb9085dbdb';
-import { APP_VERSION, restoreSettings, initialCombinedSeries } from "./state.js?v=5cfb9085dbdb";
+import { APP_VERSION, restoreSettings, restoreImportedSettings, initialCombinedSeries } from "./state.js?v=aa7a0b266501";
 import { validateTableEdits } from './table-edits.mjs?v=27ae7675c457';
 // All user data stays in this worker's in-memory filesystem.
 const PYODIDE_VERSION = "0.29.3";
-const WORKER_BUILD = '5cfb9085dbdb';
+const WORKER_BUILD = 'aa7a0b266501';
 const INDEX_URL = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`;
 let pyodide, dispatch, currentPath = "", uploadNumber = 0;
 let currentSources = [];
@@ -121,6 +121,14 @@ self.onmessage = ({ data }) => {
       }
       if(['load','load-many','project','sheet-list'].includes(operation))operationProgress(operation==='sheet-list'?'Excelのシートを確認しています…':'データを解析しています…');
       let result = JSON.parse(dispatch(dispatchOperation, JSON.stringify(payload)));
+      // Resolve columns before releasing the previous workbook. A bad settings
+      // file must roll back both the engine and the visible project.
+      if (operation === 'load' && args.settings) {
+        operationProgress('グラフ設定を復元しています…');
+        const config = await restoreImportedSettings(args.settings, result, options =>
+          JSON.parse(dispatch('colors', JSON.stringify(options))));
+        result = {metadata:result, config};
+      }
       if(operation==='load-many'&&args.requirePlottableSheets){
         const counts=result.groups.map(group=>initialCombinedSeries(group).length);
         const empty=counts.indexOf(0);

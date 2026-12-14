@@ -2,7 +2,7 @@ import {MAX_SHEET_SOURCES} from './sheet-sources.mjs?v=5cfb9085dbdb';
 import {validateMatrixOptions} from './matrix-model.mjs?v=d08c8b9af140';
 import { resetPresetUnitScales, unitConversion, configureAFMUnits } from "./units.js?v=9127ec4c4f31";
 import { validateTableEdits } from './table-edits.mjs?v=27ae7675c457';
-export const APP_VERSION = '2.5.28';
+export const APP_VERSION = '2.5.29';
 
 // Accept one numeric value or fraction without evaluating JavaScript expressions.
 export function parseCoefficient(value) {
@@ -258,7 +258,7 @@ export function parseProject(saved) {
 export function restoreSettings(document, metadata) {
   if (document?.plot_type && !document.format) return restoreSettings(fromDesktopSettings(document, metadata), metadata);
   if (document?.format !== "plotlauncher-web" || document.version !== 1 || !Array.isArray(document.series) || document.series.length < 1 || document.series.length > 32 || !document.axes || typeof document.axes !== "object") {
-    throw new Error("PlotLauncher Webで保存した設定JSONを選んでください。");
+    throw new Error("PlotLauncherのデスクトップ版またはWeb版で保存した設定JSONを選んでください。");
   }
   const find = name => {
     const index = metadata.columns.findIndex(column => column.name === name);
@@ -386,6 +386,48 @@ export function restoreSettings(document, metadata) {
   return restored;
 }
 
+// A settings document can hint at a data file, but never grants access to a path.
+export function settingsDataSource(saved) {
+  const desktop = !!saved?.plot_type && !saved.format;
+  if (desktop) {
+    if (!PLOT_TYPES.includes(saved.plot_type)) throw new Error(`「${saved.plot_type}」の描画形式は未対応です。`);
+    if (saved.series_items != null && !Array.isArray(saved.series_items)) throw new Error("設定の系列を確認してください。");
+    if (saved.annotations != null && (!Array.isArray(saved.annotations) ||
+        saved.annotations.some(item => !['text','segment','arrow'].includes(item?.type)))) {
+      throw new Error("設定JSONの注釈を確認してください。");
+    }
+  } else if (saved?.format !== "plotlauncher-web" || saved.version !== 1 || !saved.axes || !saved.series?.length) {
+    throw new Error("PlotLauncherのデスクトップ版またはWeb版で保存した設定JSONを選んでください。");
+  }
+  const path = desktop ? saved.xlsx_path : saved.data?.filename;
+  const filename = typeof path === 'string' ? path.trim().split(/[\\/]/).pop() : '';
+  const sheetIndex = desktop ? Number(saved.sheet_index ?? 0) : 0;
+  const headerRow = Number((desktop ? saved.header_row : saved.data?.headerRow) ?? 1);
+  if (!Number.isInteger(sheetIndex) || sheetIndex < 0 || sheetIndex > 1000 ||
+      !Number.isInteger(headerRow) || headerRow < 1 || headerRow > 1000) {
+    throw new Error("設定JSONのシート番号・ヘッダー行を確認してください。");
+  }
+  return {desktop, filename, sheetIndex, headerRow, sheet:desktop ? '' : saved.data?.sheet || ''};
+}
+
+// Both applying settings in place and staging a new workbook use the same
+// conversion, including palettes computed by the plotting engine.
+export async function restoreImportedSettings(saved, metadata, getColors) {
+  const config = restoreSettings(saved, metadata);
+  if (saved.plot_type && !saved.format) {
+    for (const [source, field, token] of [['line_colormap','color','line'],['scatter_colormap','scatterColor','scatter']]) {
+      const name = saved[source];
+      if (!['viridis','virigit','plasma','spectrum'].includes(name)) continue;
+      const {colors} = await getColors({name, count:config.series.length});
+      config.series.forEach((item, i) => {
+        const text = saved.series_items?.[i] || '';
+        if (!text.includes(token+'=') || text.includes(token+'=auto:')) item[field] = colors[i];
+      });
+    }
+  }
+  return config;
+}
+
 // Read the actual v4.1 desktop snapshot structure. Unsupported plot types are
 // rejected so a different scientific plot is never silently drawn as General.
 function fromDesktopSettings(saved, metadata) {
@@ -423,32 +465,83 @@ function fromDesktopSettings(saved, metadata) {
     axes.transparent = Number(axes.backgroundAlpha) === 0;
   }
   const find = (index, name) => {
-    const ci = metadata.columns.findIndex(column => column.name === name);
+    const column = metadata.columns[index];
+    // Excel's blank headings are "None" in xlwings and "列 N" in the Web app.
+    // A repeated heading may acquire a suffix, e.g. Sample.1 or Sample [2].
+    if (column && (!name || name === 'None' || /^Unnamed:/.test(name) ||
+        column.name.replace(/(?:\.\d+| \[\d+\])$/, '') === name)) return index;
+    const ci = metadata.columns.findIndex(item => item.name === name);
     if (ci >= 0) return ci;
-    // Older snapshots may store normalized/duplicate header names; retain the
-    // explicit column index only when the requested name cannot be resolved.
-    if (Number.isInteger(index) && index >= 0 && index < metadata.columns.length) return index;
-    throw new Error(`設定の列「${name}」が見つかりません。`);
+    if (column) return index;
+    throw new Error(`設定の列「${name || index + 1}」が見つかりません。シート・ヘッダー行を確認してください。`);
+  };
+  const fieldsOf = item => Object.fromEntries(item.split('|').map(part => {
+    const at = part.indexOf('=');
+    return [part.slice(0, at).trim(), part.slice(at + 1).trim()];
+  }));
+  const columnOf = field => {
+    const match = /^(\d+)(?:\s*:\s*(.*))?$/.exec(field ?? '');
+    if (!match) throw new Error("設定の列指定を確認してください。");
+    return find(Number(match[1]), match[2]);
+  };
+  const errorColumn = value => {
+    if (value === undefined || value === '-1' || value === '') return '';
+    if (!/^\d+$/.test(value) || !metadata.columns[Number(value)]) throw new Error("設定JSONの誤差列が元データにありません。シート・ヘッダー行を確認してください。");
+    return Number(value);
   };
   let items = saved.series_items || [];
   if (!Array.isArray(items)) throw new Error("設定の系列を確認してください。");
-  if (!items.length && saved.series_map_var) items = saved.series_map_var.split(',').map(pair => { const [x,y]=pair.split(':').map(Number); return `x=${x}: ${metadata.columns[x]?.name || ''} | y=${y}: ${metadata.columns[y]?.name || ''}`; });
+  if (!items.length && saved.series_map_var) {
+    items = saved.series_map_var.split(',').filter(pair => pair.trim()).map(pair => {
+      const [x, y] = pair.split(':');
+      return `x=${x} | y=${y}`;
+    });
+  } else if (!items.length && saved.x_col && saved.y_col && ['General','Roughness','bar_graph_general'].includes(saved.plot_type)) {
+    items = [`x=${saved.x_col} | y=${saved.y_col} | xoff=${saved.x_offset_default || 0} | yoff=${saved.y_offset_default || 0}`];
+  }
+  if (items.length > 32) throw new Error("設定の系列は32件以内で指定してください。");
   const series = items.map((item, index) => {
     if (typeof item !== "string") throw new Error("設定の系列を確認してください。");
-    const fields = Object.fromEntries(item.split('|').map(part => { const at=part.indexOf('='); return [part.slice(0,at).trim(),part.slice(at+1).trim()]; }));
-    const col = key => { const at=fields[key]?.indexOf(':'); if(at<0 || at===undefined) throw new Error("設定の列指定を確認してください。"); return find(Number(fields[key].slice(0,at)), fields[key].slice(at+1).trim()); };
-    const x=col('x'), y=col('y'), result=createSeries(x,y,metadata.columns[y].name,index);
-    const decode = value => new TextDecoder().decode(Uint8Array.from(atob(value),c=>c.charCodeAt(0)));
-    result.name = fields.legend_label_b64 ? decode(fields.legend_label_b64) : fields.legend_label || saved.series_legend_labels?.[index] || result.name;
+    const fields = fieldsOf(item);
+    const x = columnOf(fields.x), y = columnOf(fields.y), result = createSeries(x,y,metadata.columns[y].name,index);
+    const encoded = fields.legend_label_b64;
+    if (encoded) {
+      // series_editor.py uses urlsafe_b64encode for UTF-8 legend text.
+      const bytes = atob(encoded.replaceAll('-', '+').replaceAll('_', '/'));
+      result.name = new TextDecoder().decode(Uint8Array.from(bytes, c => c.charCodeAt(0)));
+    } else result.name = fields.legend_label || saved.series_legend_labels?.[index] || result.name;
     const tupleColor = (token,fallback) => { if(!token)return fallback; const [base,shade,hex]=token.split(':'); return base==='auto'?fallback:hex || color(base,shade,fallback); };
-    result.color=tupleColor(fields.line,result.color); result.scatterColor=tupleColor(fields.scatter,result.color);
+    result.color=tupleColor(fields.line,result.color); result.scatterColor=tupleColor(fields.scatter,'auto');
     result.markerEdgeColor=color(fields.marker_edge_color || general.scatter_edge_base, fields.marker_edge_alpha || general.scatter_edge_shade);
     result.markerFaceColor=color(fields.marker_face_color || general.scatter_face_base, fields.marker_face_alpha || general.scatter_face_shade);
-    for(const [key,source,fallback] of [["xOffset","xoff",0],["yOffset","yoff",0],["lineWidth","linewidth",general.line_width??1],["markerSize","size",general.scatter_size??18],["lineAlpha","line_opacity",1],["markerEdgeAlpha","marker_edge_opacity",fields.marker_alpha??general.scatter_alpha??.8],["markerFaceAlpha","marker_face_opacity",fields.marker_alpha??general.scatter_alpha??.8]]) result[key]=fields[source]??fallback;
+    result.xOffset = fields.xoff ?? 0;
+    result.yOffset = fields.yoff ?? 0;
+    result.lineWidth = fields.linewidth ?? general.line_width ?? result.lineWidth;
+    result.lineAlpha = fields.line_opacity ?? general.line_opacity ?? result.lineAlpha;
+    result.markerEdgeAlpha = fields.marker_edge_opacity ?? fields.marker_alpha ?? general.marker_edge_opacity ?? general.scatter_alpha ?? result.markerEdgeAlpha;
+    result.markerFaceAlpha = fields.marker_face_opacity ?? fields.marker_alpha ?? general.marker_face_opacity ?? general.scatter_alpha ?? result.markerFaceAlpha;
+    const size = fields.size ?? general.scatter_size ?? result.markerSize;
     result.mode=fields.draw_mode || (general.scatter_enabled ? (general.plot_enabled ? 'line+scatter':'scatter'):'line');
-    result.marker=fields.marker || 'o'; result.lineStyle=fields.linestyle || '-';
-    const [mode,err,mini,maxi]=(fields.error || 'none:-1:-1:-1').split(':'); result.errorMode=mode;
-    result.error=Number(err)>=0?Number(err):''; result.errorMin=Number(mini)>=0?Number(mini):''; result.errorMax=Number(maxi)>=0?Number(maxi):'';
+    // Desktop Roughness draws both parts even if the series editor says "line".
+    if (saved.plot_type === 'Roughness') result.mode = 'line+scatter';
+    // Desktop stores zero for the unused point size on a line. The Web
+    // renderer validates every size, even for a series without markers.
+    if (Number(size) === 0 && result.mode !== 'scatter' && Number(result.lineWidth) > 0) {
+      result.mode = 'line';
+    } else {
+      result.markerSize = size;
+    }
+    result.marker = fields.marker || general.marker || result.marker;
+    result.lineStyle = fields.linestyle || general.linestyle || result.lineStyle;
+    const [mode,err,mini,maxi]=(fields.error || 'none:-1:-1:-1').split(':');
+    result.errorMode=mode;
+    if (mode === 'symmetric') result.error = errorColumn(err);
+    if (mode === 'minmax') {
+      result.errorMin = errorColumn(mini);
+      result.errorMax = errorColumn(maxi);
+    }
+    if (!['none','symmetric','minmax'].includes(mode) || mode === 'symmetric' && result.error === '' ||
+        mode === 'minmax' && (result.errorMin === '' || result.errorMax === '')) throw new Error("設定JSONの誤差列を確認してください。");
     return result;
   });
   if (!series.length && metadata.columns.length >= 2) {
@@ -464,8 +557,8 @@ function fromDesktopSettings(saved, metadata) {
   options.scatterEdgeColor = color(xps.scatter_edge_base, xps.scatter_edge_shade, "#2A2A2A");
   options.scatterFaceColor = color(xps.scatter_face_base, xps.scatter_face_shade, "#ffffff");
   options.fills = (saved.fill_items || []).map(item => {
-    const fields = Object.fromEntries(item.split('|').map(part => {const at=part.indexOf('=');return [part.slice(0,at).trim(),part.slice(at+1).trim()];}));
-    return {x:Number(fields.x.split(':')[0]),upper:Number(fields.y1.split(':')[0]),lower:Number(fields.y2.split(':')[0]),color:fields.color.split(':')[2],alpha:Number(fields.alpha)};
+    const fields = fieldsOf(item);
+    return {x:columnOf(fields.x),upper:columnOf(fields.y1),lower:columnOf(fields.y2),color:fields.color.split(':')[2],alpha:Number(fields.alpha)};
   });
   if(saved.plot_type==='Particle Histogram')options.diameterColumn=Math.min(2,metadata.columns.length-1);
   axes.dataLineScale = styles.plot_width ?? 1;

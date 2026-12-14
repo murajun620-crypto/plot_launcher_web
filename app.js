@@ -17,7 +17,7 @@ import { UNIT_FAMILIES, unitSuggestion, unitConversion, convertAxisUnit } from "
 import { parsePastedTable, pastedTableCSV } from "./data-paste.js?v=9127ec4c4f31";
 import { configForSheet, sheetFileStem, zipFiles } from "./sheets.js?v=5cfb9085dbdb";
 import { USER_PRESET_KEY, USER_PRESET_FILE_LIMIT, captureUserPreset, encodeUserPresets, decodeUserPresets, readUserPresets, writeUserPresets, upsertUserPreset, renameUserPreset, mergeUserPresets, applyUserPreset, userPresetName } from "./user-presets.js?v=5cfb9085dbdb";
-import { APP_VERSION, COLORS, UNIT_GROUPS, makeProject as encodePlotProject, parseProject, PROJECT_MAX_SIZE, applyPreset, createSeries, initialSeries, initialCombinedSeries, defaultAxes, makeSettings, restoreSettings, safeStem, sampleCSV, zoomAt, shiftCoordinate, snapPoint, parseCoefficient } from "./state.js?v=5cfb9085dbdb";
+import { APP_VERSION, COLORS, UNIT_GROUPS, makeProject as encodePlotProject, parseProject, PROJECT_MAX_SIZE, applyPreset, createSeries, initialSeries, initialCombinedSeries, defaultAxes, makeSettings, restoreSettings, settingsDataSource, restoreImportedSettings, safeStem, sampleCSV, zoomAt, shiftCoordinate, snapPoint, parseCoefficient } from "./state.js?v=aa7a0b266501";
 
 import {alignmentOffsets} from './object-layout.mjs?v=27ae7675c457';
 import {createDataEditor} from './data-editor.mjs?v=27ae7675c457';
@@ -31,7 +31,7 @@ let annotationFormatDialog=null;
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 const fileProgress=createFileProgress();
-const APP_BUILD = '5cfb9085dbdb';
+const APP_BUILD = 'aa7a0b266501';
 window.FigureAppRelease?.assertRunning({version:APP_VERSION,build:APP_BUILD});
 function makeProject(settings,data,fonts,workspace={}){
   const live=sourceData&&data.filename===sourceData.filename&&(data.bytes===sourceData.bytes||data.files&&data.files===sourceData.files);
@@ -445,7 +445,7 @@ function updateButtons() {
     $('#preview-sheet-name').textContent = `${sheetPosition + 1} / ${sheetIndices.length} · ${metadata.sheets[metadata.sheetIndex]}`;
     $('#preview-sheet-name').title = metadata.sheets[metadata.sheetIndex];
   }
-  $("#open-settings").disabled = !metadata || busy;
+  $("#open-settings").disabled = !engineReady || busy;
   $("#save-settings").disabled = !metadata || busy || config.series.length === 0;
   $("#refresh-preview").disabled = !metadata || busy;
   $("#add-series").disabled = config.series.length >= 32 || (metadata?.columns.length ?? 0) < 2;
@@ -505,7 +505,7 @@ function fatal(message) {
 }
 
 function startWorker() {
-  worker = new Worker(new URL("./worker.js?v=5cfb9085dbdb", import.meta.url), { type: "module" });
+  worker = new Worker(new URL("./worker.js?v=aa7a0b266501", import.meta.url), { type: "module" });
   worker.onmessage = async ({ data }) => {
     if (data.type === "progress") {
       if(data.id)requests.get(data.id)?.progressTask?.stage(data.text,{completed:data.completed,total:data.total,unit:data.unit||''});
@@ -519,7 +519,7 @@ function startWorker() {
       updateButtons();
       $("#initial-message .spinner").hidden = true;
       $("#initial-message strong").textContent = "データを選んでください";
-      $("#initial-message p").textContent = "Excel / CSV / TXTを読み込むか、「サンプルを使う」を押してください。";
+      $("#initial-message p").textContent = "Excel / CSV / TXT を開いてください。設定JSONも一緒にドロップできます。";
       $("#preview-state").textContent = "データ未選択";
       status("Excel / CSV / TXTファイルを選んでください。", "ready");
       const restored=await restoreUpdateSession();
@@ -1376,6 +1376,16 @@ async function openDataFiles(files) {
   if(!engineReady || loading || exporting || pendingDataFiles)return false;
   files=[...files];
   if(!files.length)return false;
+  const settings = files.filter(file => /\.json$/i.test(file.name));
+  if (settings.length) {
+    if (files.length === 1) return openDroppedFile(settings[0]);
+    const data = files.find(file => /\.(xlsx|xlsm|xls|csv|txt)$/i.test(file.name));
+    if (files.length !== 2 || !data) {
+      status('設定JSONと元データは1ファイルずつ選んでください。','error');
+      return false;
+    }
+    return readSettings(settings[0], null, data);
+  }
   if(files.length>16 || files.some(file=>!/\.(xlsx|xlsm|xls|csv|txt)$/i.test(file.name)) || files.reduce((sum,file)=>sum+file.size,0)>30*1024*1024){
     status('Excel / CSV / TXTは16ファイル・合計30 MB以内で選んでください。','error');return false;
   }
@@ -1533,20 +1543,21 @@ function configurationForSheet(data, setting, template) {
   return inherited ? configForSheet(inherited, data) : setting ? restoreSettings(setting, data) : initialSheetConfig(data);
 }
 
-async function loadFile(file, isSample = false, reload = false, fromClipboard = false, sampleSettings = null) {
+async function loadFile(file, isSample = false, reload = false, fromClipboard = false, initialSettings = null) {
   if (loading || exporting || projectVersionChecking || !engineReady) return;
   if (!reload && (!/\.(xlsx|xlsm|xls|csv|txt)$/i.test(file.name) || file.size > 30 * 1024 * 1024)) {
     status("30 MB以内のExcel（.xlsx / .xlsm / .xls）、CSVまたはTXTを選んでください。", "error");
     return;
   }
   let overlay=false;
+  const source = initialSettings && !isSample ? settingsDataSource(initialSettings) : null;
   let sheetIndex = reload ? Number($('#sheet-select').value) : 0;
   if(reload&&!selectedSheetIndices().includes(sheetIndex))return false;
   const switchingSheet = reload && sheetIndex !== metadata.sheetIndex;
   const nextSheets = reload ? new Map(projectSheetSettings().map(item=>[item.sheetIndex,item.settings])) : new Map();
   const nextShared = reload && sheetMode === 'shared' ? currentSharedSettings() : sharedSettings;
   const stored = switchingSheet ? nextSheets.get(sheetIndex) : null;
-  const headerRow = reload ? (stored?.data.headerRow ?? Number($("#header-row").value)) : 1;
+  const headerRow = reload ? (stored?.data.headerRow ?? Number($("#header-row").value)) : source?.headerRow ?? 1;
   if (!Number.isInteger(headerRow) || headerRow < 1 || headerRow > 1000) {
     status("ヘッダー行は1〜1000の整数で指定してください。", "error");
     return;
@@ -1564,7 +1575,13 @@ async function loadFile(file, isSample = false, reload = false, fromClipboard = 
       if(/\.(xlsx|xlsm|xls)$/i.test(filename)){
         opening.stage('Excelのシートを確認しています…');
         const info=await request('sheet-list',{filename,bytes:bytes.slice(0)});
-        if(info.sheets.length>1){
+        if (source) {
+          // A desktop snapshot is a single graph. Keep other sheets available
+          // in the sheet picker without accidentally sending them to Studio.
+          sheetIndex = source.sheet ? info.sheets.indexOf(source.sheet) : source.sheetIndex;
+          if (!info.sheets[sheetIndex]) throw new Error(`設定JSONの指定シート（${source.sheet || (sheetIndex + 1) + '枚目'}）が見つかりません。`);
+          chosenSheets = [sheetIndex];
+        } else if(info.sheets.length>1){
           opening.pause();
           const choice=await chooseWorkbookSheets(info.sheets,filename,null,{allowOverlay:true});
           if(!choice){status('読み込みをキャンセルしました。','ready');return false;}
@@ -1582,13 +1599,15 @@ async function loadFile(file, isSample = false, reload = false, fromClipboard = 
     }
     const args = { filename, headerRow, sheetIndex, tableEdits:reload?sourceData?.tableEdits:undefined };
     if (!reload) args.bytes = bytes;
+    if (source) args.settings = source.desktop ? {...initialSettings, xlsx_path:source.filename} : initialSettings;
     const originalBytes = args.bytes?.slice(0);
     const previous = metadata;
     const previousSettings = previous && config.series.length ? makeSettings(config, previous, loadedHeader) : null;
     if(!reload)await checkFigureStudioProjectReplacement();
-    clearTimeout(renderTimer);++revision;
     opening.stage('データを解析しています…');
-    const nextMetadata = await request("load", args);
+    const loaded = await request("load", args);
+    const nextMetadata = source ? loaded.metadata : loaded;
+    clearTimeout(renderTimer);++revision;
     opening.stage('グラフ設定を準備しています…');await opening.paint();
     if(!reload)prepareFigureStudioProjectReplacement();
     metadata = nextMetadata;
@@ -1613,9 +1632,10 @@ async function loadFile(file, isSample = false, reload = false, fromClipboard = 
       const template = sheetMode === 'shared' ? nextShared : sharedSettings || nextSheets.get(0) || previousSettings;
       try {retained = configurationForSheet(metadata, switchingSheet ? stored : previousSettings, template);} catch {}
     }
-    config = retained || initialSheetConfig(metadata);
+    config = source ? loaded.config : retained || initialSheetConfig(metadata);
+    if (source?.desktop) setDesktopExportFormats(initialSettings);
     if (sample && !reload) {
-      if (sampleSettings) config = restoreSettings(sampleSettings, metadata);
+      if (initialSettings) config = restoreSettings(initialSettings, metadata);
       else {
         config.series = metadata.columns.slice(1).map((column, index) => createSeries(0, column.index, column.name, index, config.plotType));
         config.axes.xLabel = "Potential"; config.axes.xUnit = "V";
@@ -2040,9 +2060,9 @@ $('#choose-save-folder').addEventListener('click',async()=>{
   finally{exporting=false;updateButtons();}
 });
 for(const [selector,description,accept,open] of [
-  ['#data-file','Excel / CSV / TXT',{'application/octet-stream':['.xlsx','.xlsm','.xls','.csv','.txt']},openDataFiles],
+  ['#data-file','Excel / CSV / TXT・設定JSON',{'application/octet-stream':['.xlsx','.xlsm','.xls','.csv','.txt'],'application/json':['.json']},openDataFiles],
   ['#add-data-files','Excel / CSV / TXT',{'application/octet-stream':['.xlsx','.xlsm','.xls','.csv','.txt']},files=>loadDataFiles(files,true)],
-  ['#project-file','PlotLauncherプロジェクト',{'application/json':['.plotproject','.json']},readProject],
+  ['#project-file','PlotLauncherプロジェクト・設定JSON',{'application/json':['.plotproject','.json']},openDroppedFile],
   ['#settings-file','設定JSON',{'application/json':['.json']},readSettings],
   ['#user-presets-file','マイプリセットJSON',{'application/json':['.json']},importUserPresetsFile]
 ]) $(selector).addEventListener('click',async event=>{
@@ -2402,7 +2422,7 @@ $("#refresh-preview").addEventListener("click", () => { clearTimeout(renderTimer
 $("#copy-image").addEventListener("click", copyFigureImage);
 $("#open-project").addEventListener("click", () => $("#project-file").click());
 $("#project-file").addEventListener("change", event => {
-  const file=event.target.files[0]; event.target.value=""; if(file) readProject(file);
+  const file=event.target.files[0]; event.target.value=""; if(file) openDroppedFile(file);
 });
 function sourceProjectSaveReady({editedOnly=false}={}){
   if(projectVersionChecking||loading||exporting||pendingDataFiles)throw Error('PlotLauncherの読み込みや保存が完了してから保存してください。');
@@ -2871,25 +2891,105 @@ $('#user-presets-file').addEventListener('change',event=>{const file=event.targe
 window.addEventListener('storage',event=>{if(event.key === USER_PRESET_KEY || event.key === null){refreshUserPresets();syncPresetRegistration(true);}});
 refreshUserPresets();
 $("#open-settings").addEventListener("click", () => $("#settings-file").click());
-async function readSettings(file, parsed=null) {
-  if(!metadata){status('設定を開く前にExcel/CSV/TXTを読み込んでください。','error');return;}
-  if(loading||exporting||projectVersionChecking)return;
-  loading=true;updateButtons();
-  const opening=fileProgress.begin(file,{label:'設定ファイルを開いています'});await opening.paint();
+function setDesktopExportFormats(saved) {
+  const format = String(saved.save_format || '').toLowerCase();
+  if (!['svg','png'].includes(format)) return;
+  for (const input of $$('[data-export]')) {
+    input.checked = input.dataset.export === format || input.dataset.export === 'pdf' && saved.save_pdf === true;
+  }
+}
+
+async function chooseSettingsData(file, source) {
+  const dialog = $('#settings-source-dialog'), input = $('#settings-source-file');
+  const current = $('#settings-source-current'), error = $('#settings-source-error');
+  const sheet = source.sheet || (source.sheetIndex + 1) + '枚目';
+  $('#settings-source-info').textContent = `${source.filename || file.name}　シート ${sheet}　ヘッダー ${source.headerRow}行目`;
+  $('#settings-source-unsaved').hidden = !hasUnsavedChanges();
+  current.hidden = !metadata;
+  if (metadata) current.querySelector('span').textContent = `${metadata.filename}　${metadata.sheets[metadata.sheetIndex]}　ヘッダー ${loadedHeader}行目`;
+  error.hidden = true;
+  input.value = '';
+  const events = new AbortController(), options = {signal:events.signal};
+  let choice = null;
+  const select = data => {
+    if (!dialog.open || options.signal.aborted) return;
+    if (data !== 'current' && (!data || !/\.(xlsx|xlsm|xls|csv|txt)$/i.test(data.name) || data.size > 30 * 1024 * 1024)) {
+      error.textContent = '30 MB以内のExcel / CSV / TXTを1ファイル選んでください。';
+      error.hidden = false;
+      return;
+    }
+    choice = data;
+    dialog.close();
+  };
+  $('#settings-source-cancel').addEventListener('click', () => dialog.close(), options);
+  current.addEventListener('click', () => select('current'), options);
+  input.addEventListener('change', () => { if (input.files.length) select(input.files[0]); }, options);
+  $('#settings-source-choose').addEventListener('click', async () => {
+    if (!window.showOpenFilePicker) return input.click();
+    try {
+      const accept = {'application/octet-stream':['.xlsx','.xlsm','.xls','.csv','.txt']};
+      const [handle] = await window.showOpenFilePicker(filePickerOptions('plotlauncher-files','Excel / CSV / TXT',accept,sourceHandles.get(file)));
+      const data = await handle.getFile();
+      sourceHandles.set(data, handle);
+      select(data);
+    } catch (e) {
+      if (e.name !== 'AbortError') { error.textContent = e.message; error.hidden = false; }
+    }
+  }, options);
+  dialog.addEventListener('drop', async event => {
+    event.preventDefault();
+    event.stopPropagation();
+    const files = [...event.dataTransfer.files];
+    await rememberDroppedHandles(event.dataTransfer, files);
+    select(files.length === 1 ? files[0] : null);
+  }, options);
+  try {
+    showDialog('#settings-source-dialog');
+    await new Promise(resolve => dialog.addEventListener('close', resolve, {once:true}));
+    return choice;
+  } finally {
+    events.abort();
+    input.value = '';
+  }
+}
+
+async function readSettings(file, parsed=null, pairedData=null) {
+  if (!engineReady || loading || exporting || projectVersionChecking) return;
+  loading=true; updateButtons();
+  const opening=fileProgress.begin(file,{label:'設定ファイルを開いています'});
+  let saved, data = pairedData;
   try {
     if (file.size > 1024 * 1024) throw new Error("設定JSONは1 MB以内のファイルを選んでください。");
-    const saved=parsed || JSON.parse(await opening.read(file,{text:true}));opening.stage('グラフ設定を復元しています…');await opening.paint();config = restoreSettings(saved, metadata);
-    if(saved.plot_type && !saved.format){
-      for(const [source,field,token] of [['line_colormap','color','line'],['scatter_colormap','scatterColor','scatter']]){
-        if(!['viridis','virigit','plasma','spectrum'].includes(saved[source]))continue;
-        const result=await request('colors',{name:saved[source],count:config.series.length});
-        config.series.forEach((item,i)=>{const text=saved.series_items?.[i] || '';if(!text.includes(`${token}=`)||new RegExp(`${token}=auto:`).test(text))item[field]=result.colors[i];});
-      }
+    saved = parsed || JSON.parse(await opening.read(file,{text:true}));
+    const source = settingsDataSource(saved);
+    const differentSource = source.desktop && metadata && (
+      source.filename && source.filename.toLowerCase() !== metadata.filename.toLowerCase() ||
+      source.sheetIndex !== metadata.sheetIndex || source.headerRow !== loadedHeader
+    );
+    if (pairedData) {
+      if (hasUnsavedChanges() && !window.confirm('現在の未保存の変更を破棄して、設定JSONと元データを開きますか？')) return false;
+    } else if (!metadata || differentSource) {
+      opening.pause();
+      data = await chooseSettingsData(file, source);
+      if (!data) return false;
     }
-    selected.clear();
-    drawControls(); changed();opening.waitForRender(revision);
-  } catch (error) { opening.fail(error);status(`設定を開けませんでした: ${error.message}`, "error"); }
-  finally{opening.release();loading=false;updateButtons();if(renderWanted)renderPreview();}
+    if (!data || data === 'current') {
+      opening.resume('グラフ設定を復元しています…');
+      await opening.paint();
+      config = await restoreImportedSettings(saved, metadata, args => request('colors',args));
+      if (source.desktop) setDesktopExportFormats(saved);
+      selected.clear();
+      drawControls(); changed(); opening.waitForRender(revision);
+      return true;
+    }
+  } catch (error) {
+    opening.fail(error); status(`設定を開けませんでした: ${error.message}`, "error");
+    return false;
+  } finally {
+    opening.release(); loading=false; updateButtons();
+    if (renderWanted) renderPreview();
+  }
+  return loadFile(data, false, false, false, saved);
 }
 $("#settings-file").addEventListener("change", async event => {
   const file = event.target.files[0]; event.target.value = "";
@@ -3646,7 +3746,7 @@ for(const name of ['pointerover','focusin'])$('#figure-interactions').addEventLi
 for(const name of ['pointerout','focusout'])$('#figure-interactions').addEventListener(name,event=>highlightTicks(event,false));
 window.addEventListener('keydown',event=>{
   if(event.defaultPrevented||event.isComposing||event.keyCode===229||event.getModifierState?.('AltGraph'))return;
-  if($('#figure-studio-switch-confirm')?.open)return;
+  if($('#figure-studio-switch-confirm')?.open || $('#settings-source-dialog').open)return;
   if($('#annotation-format-dialog').open || $('#object-layout-dialog').open || $('#color-panel').open || $('#axis-editor').open || $('#element-editor').open || $('#save-dialog').open || $('#paste-dialog').open || $('#data-import-dialog').open)return;
   if(event.target.matches('input,textarea,select') || event.target.isContentEditable)return;
   if(!loading&&!exporting&&metadata&&(event.target===document.body||event.target.closest('#figure-paper,#annotation-list,[data-add-annotation]'))&&annotationShortcut(event))return;
