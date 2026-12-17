@@ -17,7 +17,7 @@ import { UNIT_FAMILIES, unitSuggestion, unitConversion, convertAxisUnit } from "
 import { parsePastedTable, pastedTableCSV } from "./data-paste.js?v=9127ec4c4f31";
 import { configForSheet, sheetFileStem, zipFiles } from "./sheets.js?v=5cfb9085dbdb";
 import { USER_PRESET_KEY, USER_PRESET_FILE_LIMIT, captureUserPreset, encodeUserPresets, decodeUserPresets, readUserPresets, writeUserPresets, upsertUserPreset, renameUserPreset, mergeUserPresets, applyUserPreset, userPresetName } from "./user-presets.js?v=5cfb9085dbdb";
-import { APP_VERSION, COLORS, UNIT_GROUPS, makeProject as encodePlotProject, parseProject, PROJECT_MAX_SIZE, applyPreset, createSeries, initialSeries, initialCombinedSeries, defaultAxes, makeSettings, restoreSettings, settingsDataSource, restoreImportedSettings, safeStem, sampleCSV, zoomAt, shiftCoordinate, snapPoint, parseCoefficient } from "./state.js?v=aa7a0b266501";
+import { APP_VERSION, COLORS, UNIT_GROUPS, makeProject as encodePlotProject, parseProject, PROJECT_MAX_SIZE, applyPreset, createSeries, initialSeries, initialCombinedSeries, defaultAxes, makeSettings, restoreSettings, settingsDataSource, restoreImportedSettings, safeStem, sampleCSV, zoomAt, shiftCoordinate, snapPoint, parseCoefficient } from "./state.js?v=5f2f36f757de";
 
 import {alignmentOffsets} from './object-layout.mjs?v=27ae7675c457';
 import {createDataEditor} from './data-editor.mjs?v=27ae7675c457';
@@ -31,7 +31,7 @@ let annotationFormatDialog=null;
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 const fileProgress=createFileProgress();
-const APP_BUILD = 'aa7a0b266501';
+const APP_BUILD = '5f2f36f757de';
 window.FigureAppRelease?.assertRunning({version:APP_VERSION,build:APP_BUILD});
 function makeProject(settings,data,fonts,workspace={}){
   const live=sourceData&&data.filename===sourceData.filename&&(data.bytes===sourceData.bytes||data.files&&data.files===sourceData.files);
@@ -505,7 +505,7 @@ function fatal(message) {
 }
 
 function startWorker() {
-  worker = new Worker(new URL("./worker.js?v=aa7a0b266501", import.meta.url), { type: "module" });
+  worker = new Worker(new URL("./worker.js?v=5f2f36f757de", import.meta.url), { type: "module" });
   worker.onmessage = async ({ data }) => {
     if (data.type === "progress") {
       if(data.id)requests.get(data.id)?.progressTask?.stage(data.text,{completed:data.completed,total:data.total,unit:data.unit||''});
@@ -1840,7 +1840,6 @@ function movePlotObjects(offsets,objects=plotObjects()) {
       const [x,y,w,h]=entry.box,series=entry.id==='legend'||entry.seriesIndex!=null;
       values[series?'legendX':'x']=Math.max(-10,Math.min(10,(x+w/2+dx-ax)/aw));
       values[series?'legendY':'y']=Math.max(-10,Math.min(10,1-(y+h/2+dy-ay)/ah));
-      if(entry.id==='legend')for(const key of ['legendX','legendY'])values[key]=String(values[key]);
     }else{
       const item=entry.item;
       for(const key of item.type==='text'?['x','y']:['x1','y1','x2','y2']){
@@ -1851,7 +1850,16 @@ function movePlotObjects(offsets,objects=plotObjects()) {
     if(!Object.values(values).every(Number.isFinite))throw Error('移動後の座標を計算できません。軸の範囲を確認してください。');
     return {entry,values};
   }).filter(Boolean);
-  for(const {entry,values}of changes)Object.assign(objectState(entry),values);
+  for (const {entry, values} of changes) {
+    if (entry.id === 'legend') {
+      // Check numerical coordinates before storing them in the axes' string fields.
+      config.axes.legendX = String(values.legendX);
+      config.axes.legendY = String(values.legendY);
+      syncLegendPositionInputs();
+    } else {
+      Object.assign(objectState(entry), values);
+    }
+  }
 }
 function syncObjectLayout() {
   annotationFormatDialog?.sync();
@@ -1889,8 +1897,17 @@ document.addEventListener('click',event=>{
 function hasHiddenLegendItems() {
   return config.series.some(item=>item.legendVisible===false) || Object.values(config.options?.legendEntries || {}).some(item=>item.visible===false);
 }
+function syncLegendPositionInputs() {
+  for (const input of $$('[data-axis="legendX"],[data-axis="legendY"]')) {
+    input.value = config.axes[input.dataset.axis];
+  }
+}
 function resetLegendPositions(entry=null,position='best') {
-  if(!entry){config.axes.legendX=config.axes.legendY='';config.axes.legendPosition=position;}
+  if (!entry) {
+    config.axes.legendX = config.axes.legendY = '';
+    config.axes.legendPosition = position;
+    syncLegendPositionInputs();
+  }
   for(const item of entry?[legendEntryState(entry)]:config.series){item.legendX=item.legendY='';}
   if(!entry)for(const item of Object.values(config.options?.legendEntries || {})){item.x=item.y='';}
   else if(entry.seriesIndex===null || entry.seriesIndex===undefined){const item=legendEntryState(entry);item.x=item.y='';delete item.legendX;delete item.legendY;}
