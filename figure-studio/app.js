@@ -69,7 +69,7 @@ import {installWorkspacePersistence} from './workspace-session.mjs?v=source-rout
 import {decodeWorkspaceState} from './workspace-state.mjs?v=project-switch-v051-1';
 import {validateWorkspaceBinding} from './integration/bridge-host.mjs?v=source-route-v0753-1';
 
-const STUDIO_RELEASE={version:'0.7.58',build:'compact-labels-v0758-1'};
+const STUDIO_RELEASE={version:'0.7.59',build:'png-render-v0759-1'};
 installBrowserZoomGuard();
 window.FigureAppRelease?.assertRunning(STUDIO_RELEASE);
 if(window.FigureAppRelease&&!await window.FigureAppRelease.startup())throw Error('最新版へ切り替えています。');
@@ -1504,7 +1504,10 @@ async function exportPNG(){
   url=URL.createObjectURL(new Blob([buildExport({frame,fontStyle})],{type:'image/svg+xml'}));
   const img=new Image();img.src=url;await img.decode();
   canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
-  const context=canvas.getContext('2d');
+  // A large SVG can draw nothing on a GPU-backed canvas even after decode succeeds.
+  // PNG export needs pixel readback, so draw on a software-backed canvas.
+  const context=canvas.getContext('2d',{willReadFrequently:true});
+  if(!context)throw Error('PNGの描画領域を確保できませんでした。');
   if(background){context.fillStyle=background;context.fillRect(0,0,w,h);}
   context.drawImage(img,0,0,w,h);
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw Error('PNGの生成に失敗しました');
